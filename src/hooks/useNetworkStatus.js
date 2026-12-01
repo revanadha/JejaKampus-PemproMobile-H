@@ -5,37 +5,52 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import { supabaseUrl, supabaseAnonKey } from '../config/supabase';
 
-const PRIMARY_PING_URL = 'https://clients3.google.com/generate_204';
-const FALLBACK_PING_URL = 'https://www.google.com';
-const CHECK_INTERVAL_MS = 10000;
-const TIMEOUT_MS = 4000;
+const TIMEOUT_MS = 6000;
+const CHECK_INTERVAL_MS = 12000;
 
 export const checkConnectivity = async () => {
+  // 1. Cek langsung ke backend Supabase aplikasi
   try {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    const res = await fetch(PRIMARY_PING_URL, {
+    const res = await fetch(`${supabaseUrl}/rest/v1/`, {
       method: 'GET',
       signal: controller.signal,
-      headers: { 'Cache-Control': 'no-cache' },
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+      },
+    });
+    clearTimeout(timeoutId);
+    if (res.ok || res.status < 500) return true;
+  } catch {}
+
+  // 2. Cek Cloudflare 1.1.1.1 (Direct IP tanpa butuh resolusi DNS)
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const res = await fetch('https://1.1.1.1/cdn-cgi/trace', {
+      method: 'GET',
+      signal: controller.signal,
+    });
+    clearTimeout(timeoutId);
+    if (res.ok) return true;
+  } catch {}
+
+  // 3. Cek Google generate_204
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const res = await fetch('https://clients3.google.com/generate_204', {
+      method: 'GET',
+      signal: controller.signal,
     });
     clearTimeout(timeoutId);
     return res.status === 204 || res.ok;
   } catch {
-    try {
-      const fallbackController = new AbortController();
-      const fbTimeout = setTimeout(() => fallbackController.abort(), TIMEOUT_MS);
-      const res = await fetch(FALLBACK_PING_URL, {
-        method: 'HEAD',
-        signal: fallbackController.signal,
-        headers: { 'Cache-Control': 'no-cache' },
-      });
-      clearTimeout(fbTimeout);
-      return res.ok || res.status < 500;
-    } catch {
-      return false;
-    }
+    return false;
   }
 };
 

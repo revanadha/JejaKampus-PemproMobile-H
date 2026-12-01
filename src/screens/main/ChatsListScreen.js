@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
@@ -92,7 +93,7 @@ function ChatItem({ item, onPress }) {
 
         {item.unreadCount > 0 ? (
           <LinearGradient
-            colors={[COLORS.primary, COLORS.accent]}
+            colors={[COLORS.gradientStart, COLORS.gradientEnd]}
             style={styles.badge}
           >
             <Text style={styles.badgeText}>{item.unreadCount}</Text>
@@ -108,6 +109,7 @@ function ChatItem({ item, onPress }) {
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function ChatsListScreen({ navigation }) {
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -224,13 +226,13 @@ export default function ChatsListScreen({ navigation }) {
               })}
             />
           )}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
           showsVerticalScrollIndicator={false}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListEmptyComponent={
             <View style={styles.empty}>
               <LinearGradient
-                colors={[COLORS.primary + '20', COLORS.accent + '10']}
+                colors={[COLORS.primary + '20', COLORS.primaryDark + '10']}
                 style={styles.emptyIcon}
               >
                 <Ionicons name="chatbubbles-outline" size={44} color={COLORS.primary} />

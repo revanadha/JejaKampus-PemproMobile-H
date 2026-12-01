@@ -1,7 +1,9 @@
 {
+  
   "expo": {
     "name": "JejaKampus",
     "slug": "jejak-kampus-umm",
+    "scheme": "jejakampus",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -21,12 +23,14 @@
         "backgroundColor": "#0D1117"
       },
       "package": "com.umm.jejakkampus",
+      "googleServicesFile": "./google-services.json",
       "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -54,16 +58,26 @@
           "locationWhenInUsePermission": "JejaKampus perlu lokasi Anda untuk menampilkan titik barang terdekat."
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#EF4444",
+          "defaultChannel": "lost-reports"
+        }
+      ],
       "expo-web-browser",
       "expo-secure-store",
       "expo-font",
-      "expo-status-bar",
-      "expo-splash-screen"
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {
-        "projectId": "your-eas-project-id"
+        "projectId": "8d8aa974-ac05-4ff0-9511-02a7598c283d"
       }
-    }
+    },
+    "owner": "revaandh"
+
+    
   }
 }

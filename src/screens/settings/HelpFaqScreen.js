@@ -94,7 +94,7 @@ export default function HelpFaqScreen({ navigation }) {
 
         {/* Search placeholder */}
         <View style={styles.searchHero}>
-          <LinearGradient colors={[COLORS.primary + '15', COLORS.accent + '08']} style={styles.searchHeroInner}>
+          <LinearGradient colors={[COLORS.primary + '15', COLORS.primaryDark + '08']} style={styles.searchHeroInner}>
             <Ionicons name="help-buoy" size={36} color={COLORS.primary} />
             <Text style={styles.searchHeroTitle}>Apa yang bisa kami bantu?</Text>
             <Text style={styles.searchHeroDesc}>

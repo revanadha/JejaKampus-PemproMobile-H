@@ -2,14 +2,15 @@ import React, { useState, useEffect } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, TextInput, RefreshControl, ScrollView,
-  ActivityIndicator, Image, Alert,
+  ActivityIndicator, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase, USE_MOCK } from '../../config/supabase';
 import { getReports } from '../../services/reportService';
 import { useAuth } from '../../context/AuthContext';
 import { useNetwork } from '../../context/NetworkContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, SHADOWS } from '../../constants/theme';
 import ReportCard from '../../components/ReportCard';
 import FilterModal from '../../components/FilterModal';
@@ -17,6 +18,8 @@ import FilterModal from '../../components/FilterModal';
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useAuth();
   const { isOnline } = useNetwork();
+  const { unreadCount } = useNotifications();
+  const insets = useSafeAreaInsets();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -122,37 +125,6 @@ export default function HomeScreen({ navigation }) {
     };
   }, [activeType, selectedCategory, filters]);
 
-  // Kamera sensor langsung untuk foto barang temuan
-  const handleDirectCameraCapture = async () => {
-    try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Izin Kamera Diperlukan',
-          'JejaKampus memerlukan izin akses sensor kamera agar Anda dapat memfoto barang secara langsung.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsEditing: true,
-        aspect: [4, 3],
-        quality: 0.7,
-        base64: true,
-      });
-
-      if (!result.canceled && result.assets?.length > 0) {
-        navigation.navigate('CreateReport', {
-          type: 'found',
-          initialImage: result.assets[0],
-        });
-      }
-    } catch (e) {
-      Alert.alert('Error Kamera', 'Gagal membuka sensor kamera: ' + e.message);
-    }
-  };
-
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 11) return 'Selamat Pagi';
@@ -180,11 +152,11 @@ export default function HomeScreen({ navigation }) {
       onPress: () => navigation.navigate('CreateReport', { type: 'lost' }),
     },
     {
-      id: 'camera_capture',
+      id: 'found_photos',
       label: 'Foto Temuan',
-      icon: 'camera-outline',
+      icon: 'images-outline',
       isDark: false,
-      onPress: handleDirectCameraCapture,
+      onPress: () => navigation.navigate('FoundPhotos'),
     },
     {
       id: 'drop_off',
@@ -236,7 +208,13 @@ export default function HomeScreen({ navigation }) {
           activeOpacity={0.8}
         >
           <Ionicons name="notifications-outline" size={22} color={COLORS.textPrimary} />
-          <View style={styles.notifBadge} />
+          {unreadCount > 0 && (
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -418,7 +396,7 @@ export default function HomeScreen({ navigation }) {
         )}
         ListHeaderComponent={renderHeader}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           fetchError ? (
@@ -530,12 +508,23 @@ const styles = StyleSheet.create({
   },
   notifBadge: {
     position: 'absolute',
-    top: 10,
-    right: 11,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.primary,
+    top: 6,
+    right: 5,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: COLORS.lostDark,
+    borderWidth: 1.5,
+    borderColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifBadgeText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: 10,
+    lineHeight: 12,
+    color: '#FFFFFF',
   },
   searchRow: {
     flexDirection: 'row',

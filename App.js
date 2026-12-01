@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from './src/context/AuthContext';
 import { NetworkProvider } from './src/context/NetworkContext';
+import { NotificationProvider } from './src/context/NotificationContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import OfflineBanner from './src/components/OfflineBanner';
 import { COLORS } from './src/constants/theme';
@@ -38,10 +39,12 @@ export default function App() {
       <SafeAreaProvider>
         <NetworkProvider>
           <AuthProvider>
-            <StatusBar style="dark" backgroundColor={COLORS.background} />
-            <AppNavigator />
-            {/* Banner global offline - muncul di atas semua layar */}
-            <OfflineBanner />
+            <NotificationProvider>
+              <StatusBar style="dark" backgroundColor={COLORS.background} />
+              <AppNavigator />
+              {/* Banner global offline - muncul di atas semua layar */}
+              <OfflineBanner />
+            </NotificationProvider>
           </AuthProvider>
         </NetworkProvider>
       </SafeAreaProvider>

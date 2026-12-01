@@ -15,13 +15,15 @@ export const COLORS = {
   // Status Colors
   lost: '#EF4444',
   lostLight: '#FEE2E2',
+  lostDark: '#DC2626',
   found: '#10B981',
   foundLight: '#D1FAE5',
+  foundDark: '#059669',
   pending: '#F59E0B',
 
   // Backgrounds (Clean modern off-white and pure white cards)
   background: '#F8F9FB',
-  headerBackground: '#F8F9FB',
+  headerBackground: '#FFFDF8',
   surface: '#FFFFFF',
   surfaceElevated: '#F3F4F6',
   surfaceCard: '#FFFFFF',
@@ -38,7 +40,7 @@ export const COLORS = {
 
   // Gradient stops
   gradientStart: '#F59E0B',
-  gradientEnd: '#FBBF24',
+  gradientEnd: '#D97706',
 
   // Category colors
   categoryElektronik: '#F59E0B',

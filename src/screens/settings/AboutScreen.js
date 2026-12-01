@@ -63,7 +63,7 @@ export default function AboutScreen({ navigation }) {
         {/* Hero Logo */}
         <View style={styles.heroSection}>
           <LinearGradient
-            colors={[COLORS.primary, COLORS.accent]}
+            colors={[COLORS.gradientStart, COLORS.gradientEnd]}
             style={styles.logoGradient}
             start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
           >
@@ -156,7 +156,7 @@ export default function AboutScreen({ navigation }) {
         {/* Footer */}
         <View style={styles.footer}>
           <LinearGradient
-            colors={[COLORS.primary + '15', COLORS.accent + '08']}
+            colors={[COLORS.primary + '15', COLORS.primaryDark + '08']}
             style={styles.footerInner}
           >
             <Text style={styles.footerText}>Dibuat dengan ❤️ untuk sivitas UMM</Text>

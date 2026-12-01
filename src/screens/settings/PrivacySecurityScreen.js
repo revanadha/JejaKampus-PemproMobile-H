@@ -110,9 +110,9 @@ export default function PrivacySecurityScreen({ navigation }) {
 
           {/* Status Keamanan */}
           <View style={styles.statusCard}>
-            <LinearGradient colors={[COLORS.found + '20', COLORS.accent + '10']} style={styles.statusInner}>
+            <LinearGradient colors={[COLORS.found + '20', COLORS.foundDark + '10']} style={styles.statusInner}>
               <View style={styles.statusIcon}>
-                <LinearGradient colors={[COLORS.found, COLORS.accent]} style={styles.statusIconGradient}>
+                <LinearGradient colors={[COLORS.found, COLORS.foundDark]} style={styles.statusIconGradient}>
                   <Ionicons name="shield-checkmark" size={28} color="white" />
                 </LinearGradient>
               </View>
@@ -142,7 +142,7 @@ export default function PrivacySecurityScreen({ navigation }) {
             <PasswordField label="Konfirmasi Password Baru" value={confirmPass} onChangeText={setConfirmPass} placeholder="Ulangi password baru" />
 
             <TouchableOpacity onPress={handleChangePassword} disabled={saving} activeOpacity={0.85} style={{ marginTop: SPACING.sm, marginBottom: SPACING.sm }}>
-              <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.applyBtn}
+              <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.applyBtn}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 <Ionicons name="key-outline" size={18} color="white" />
                 <Text style={styles.applyBtnText}>{saving ? 'Menyimpan...' : 'Ubah Password'}</Text>

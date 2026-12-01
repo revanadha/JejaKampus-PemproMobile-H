@@ -22,28 +22,16 @@ const isNetworkError = (e) => {
 
 export const parseAuthError = (err) => {
   const msg = (err?.message || err?.error_description || String(err || '')).toLowerCase();
-  if (
-    msg.includes('hostname could not be found') ||
-    msg.includes('could not be found') ||
-    msg.includes('unable to resolve host') ||
-    msg.includes('enotfound')
-  ) {
-    return new Error('Tidak dapat terhubung ke server (hostname tidak ditemukan). Periksa koneksi jaringan atau status project Supabase Anda.');
-  }
-  if (isNetworkError(err)) {
-    return new Error('Tidak ada koneksi internet. Periksa jaringan Anda dan coba lagi.');
-  }
+  
+  // Periksa error kredensial auth terlebih dahulu
   if (msg.includes('invalid login credentials') || msg.includes('invalid credentials')) {
     return new Error('Email atau password salah.');
   }
   if (msg.includes('email not confirmed')) {
-    return new Error('Email belum dikonfirmasi. Matikan "Confirm email" di Supabase Dashboard.');
+    return new Error('Email belum dikonfirmasi. Periksa kotak masuk email Anda atau hubungi admin.');
   }
   if (msg.includes('user not found')) {
     return new Error('Akun tidak ditemukan. Silakan mendaftar terlebih dahulu.');
-  }
-  if (msg.includes('too many requests') || msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) {
-    return new Error('Terlalu banyak percobaan. Harap tunggu beberapa saat.');
   }
   if (msg.includes('already registered') || msg.includes('user already exists')) {
     return new Error('Email sudah terdaftar. Silakan langsung login.');
@@ -53,6 +41,22 @@ export const parseAuthError = (err) => {
   }
   if (msg.includes('valid email') || msg.includes('invalid format')) {
     return new Error('Format email tidak valid.');
+  }
+  if (msg.includes('too many requests') || msg.includes('rate limit') || msg.includes('over_email_send_rate_limit')) {
+    return new Error('Terlalu banyak percobaan. Harap tunggu beberapa saat.');
+  }
+
+  // Error koneksi / server
+  if (
+    msg.includes('hostname could not be found') ||
+    msg.includes('could not be found') ||
+    msg.includes('unable to resolve host') ||
+    msg.includes('enotfound')
+  ) {
+    return new Error('Tidak dapat menemukan host server Supabase. Pastikan DNS / koneksi internet aktif.');
+  }
+  if (isNetworkError(err)) {
+    return new Error('Gagal terhubung ke server Supabase. Periksa jaringan Anda atau coba beberapa saat lagi.');
   }
   return new Error(err?.message || 'Terjadi kesalahan. Silakan coba lagi.');
 };
@@ -211,8 +215,28 @@ export const AuthProvider = ({ children }) => {
     throw new Error('Google Login belum dikonfigurasi.');
   };
 
+  const loginAsDemo = (demoEmail = 'demo@umm.ac.id') => {
+    const cleanEmail = demoEmail.trim().toLowerCase();
+    const mockUser = { id: 'demo_' + Date.now(), email: cleanEmail };
+    const profileData = {
+      id: mockUser.id,
+      email: cleanEmail,
+      display_name: cleanEmail.split('@')[0],
+      role: 'mahasiswa',
+      nim: '202410370311000',
+    };
+    setUser(mockUser);
+    setUserProfile(profileData);
+    return { data: { user: mockUser, session: { access_token: 'demo-token' } } };
+  };
+
   const logout = async () => {
-    if (USE_MOCK) {
+    try {
+      const { unregisterPushTokenAsync } = await import('../services/pushNotificationService');
+      await unregisterPushTokenAsync();
+    } catch {}
+
+    if (USE_MOCK || user?.id?.startsWith('demo_') || user?.id === 'mock123') {
       setUser(null);
       setUserProfile(null);
       return;
@@ -235,6 +259,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     register,
     login,
+    loginAsDemo,
     loginWithGoogle,
     logout,
     fetchUserProfile,

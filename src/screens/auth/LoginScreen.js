@@ -19,8 +19,8 @@ import { useNetwork } from '../../context/NetworkContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
 export default function LoginScreen({ navigation, route }) {
-  const { login } = useAuth();
-  const { isOnline } = useNetwork();
+  const { login, loginAsDemo } = useAuth();
+  const { checkNow } = useNetwork();
   const [email, setEmail] = useState(route?.params?.prefillEmail || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -34,10 +34,6 @@ export default function LoginScreen({ navigation, route }) {
   }, [route?.params?.prefillEmail]);
 
   const handleLogin = async () => {
-    if (!isOnline) {
-      setError('Tidak ada koneksi internet. Periksa jaringan Anda.');
-      return;
-    }
     if (!email.trim() || !password) {
       setError('Email dan password wajib diisi.');
       return;
@@ -46,6 +42,7 @@ export default function LoginScreen({ navigation, route }) {
     setLoading(true);
     try {
       await login(email.trim(), password);
+      checkNow();
     } catch (e) {
       setError(e.message || 'Login gagal. Silakan coba lagi.');
     } finally {
@@ -59,7 +56,7 @@ export default function LoginScreen({ navigation, route }) {
       style={styles.container}
     >
       <LinearGradient
-        colors={[COLORS.background, COLORS.headerBackground]}
+        colors={[COLORS.headerBackground, COLORS.background]}
         style={StyleSheet.absoluteFillObject}
       />
 
@@ -137,6 +134,18 @@ export default function LoginScreen({ navigation, route }) {
               <Text style={styles.loginBtnText}>Masuk</Text>
             )}
           </TouchableOpacity>
+
+          {/* Opsi alternatif jika terjadi kendala jaringan/server */}
+          {error && (error.includes('server') || error.includes('host') || error.includes('jaringan') || error.includes('internet')) ? (
+            <TouchableOpacity
+              style={styles.demoBtn}
+              onPress={() => loginAsDemo(email || 'mahasiswa@umm.ac.id')}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="sparkles-outline" size={16} color={COLORS.primary} />
+              <Text style={styles.demoBtnText}>Masuk Mode Demo (Offline)</Text>
+            </TouchableOpacity>
+          ) : null}
 
           <TouchableOpacity
             style={styles.registerBtn}
@@ -242,12 +251,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: SPACING.sm,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.md,
   },
   loginBtnText: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     fontSize: TYPOGRAPHY.sizes.base,
     color: 'white',
+  },
+  demoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    backgroundColor: COLORS.primary + '15',
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.primary + '35',
+    marginBottom: SPACING.md,
+  },
+  demoBtnText: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: COLORS.primaryDark,
   },
   registerBtn: { alignItems: 'center', paddingVertical: SPACING.xs },
   registerText: {

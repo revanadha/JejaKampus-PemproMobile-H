@@ -5,17 +5,14 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import useNotificationPrefs from '../../hooks/useNotificationPrefs';
 
 export default function SettingsScreen({ navigation }) {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  const { prefs, togglePref } = useNotificationPrefs(user?.id);
 
   // Appearance State
   const [appearanceMode, setAppearanceMode] = useState('light'); // 'light' | 'dark' | 'system'
-
-  // Notifications State
-  const [pushNotifications, setPushNotifications] = useState(true);
-  const [matchAlerts, setMatchAlerts] = useState(true);
-  const [rewardUpdates, setRewardUpdates] = useState(false);
 
   // Preferences State
   const [language, setLanguage] = useState('Indonesia');
@@ -137,10 +134,10 @@ export default function SettingsScreen({ navigation }) {
               <Text style={styles.rowLabel}>Push Notifications</Text>
             </View>
             <Switch
-              value={pushNotifications}
-              onValueChange={setPushNotifications}
+              value={prefs.pushAll}
+              onValueChange={() => togglePref('pushAll')}
               trackColor={{ false: '#E4E4E7', true: '#FDE68A' }}
-              thumbColor={pushNotifications ? COLORS.primary : '#FFFFFF'}
+              thumbColor={prefs.pushAll ? COLORS.primary : '#FFFFFF'}
             />
           </View>
 
@@ -155,10 +152,10 @@ export default function SettingsScreen({ navigation }) {
               <Text style={styles.rowLabel}>Match Alerts</Text>
             </View>
             <Switch
-              value={matchAlerts}
-              onValueChange={setMatchAlerts}
+              value={prefs.matchFound}
+              onValueChange={() => togglePref('matchFound')}
               trackColor={{ false: '#E4E4E7', true: '#FDE68A' }}
-              thumbColor={matchAlerts ? COLORS.primary : '#FFFFFF'}
+              thumbColor={prefs.matchFound ? COLORS.primary : '#FFFFFF'}
             />
           </View>
 
@@ -173,10 +170,10 @@ export default function SettingsScreen({ navigation }) {
               <Text style={styles.rowLabel}>Reward Updates</Text>
             </View>
             <Switch
-              value={rewardUpdates}
-              onValueChange={setRewardUpdates}
+              value={prefs.rewardUpdates}
+              onValueChange={() => togglePref('rewardUpdates')}
               trackColor={{ false: '#E4E4E7', true: '#FDE68A' }}
-              thumbColor={rewardUpdates ? COLORS.primary : '#FFFFFF'}
+              thumbColor={prefs.rewardUpdates ? COLORS.primary : '#FFFFFF'}
             />
           </View>
         </View>

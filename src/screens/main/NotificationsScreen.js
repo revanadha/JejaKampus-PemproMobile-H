@@ -1,106 +1,51 @@
-import React, { useState, useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
-  View, Text, FlatList, StyleSheet, TouchableOpacity, Animated, Platform, Alert,
+  View, Text, FlatList, StyleSheet, TouchableOpacity, Animated, Platform,
+  ActivityIndicator, RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { COLORS, TYPOGRAPHY, RADIUS } from '../../constants/theme';
+import { getNotificationMeta } from '../../constants/notificationTypes';
+import { useNotifications } from '../../context/NotificationContext';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/id';
+
 dayjs.extend(relativeTime);
 dayjs.locale('id');
 
-// ─── Data Notifikasi Sesuai Desain Referensi ──────────────────────────────────
-const DUMMY_NOTIFICATIONS = [
-  {
-    id: 'n1',
-    type: 'match',
-    icon: 'sparkles',
-    iconColor: '#F59E0B',
-    bgColor: '#FFFBEB',
-    title: 'AI Match Ditemukan - 96%',
-    body: 'Kabar baik! Kemungkinan kecocokan untuk AirPods Pro kamu ditemukan hanya berjarak 400m dari lokasi terakhir.',
-    timeText: '2m lalu',
-    time: dayjs().subtract(2, 'minute').toDate(),
-    isRead: false,
-  },
-  {
-    id: 'n2',
-    type: 'chat',
-    icon: 'chatbubble-ellipses',
-    iconColor: '#8B5CF6',
-    bgColor: '#F5F3FF',
-    title: 'Priya Mengirimkan Pesan',
-    body: 'Iya kak, barangnya masih aman di saya! Kapan dan di mana kira-kira kita bisa ketemuan?',
-    timeText: '12m lalu',
-    time: dayjs().subtract(12, 'minute').toDate(),
-    isRead: false,
-  },
-  {
-    id: 'n3',
-    type: 'claim',
-    icon: 'qr-code',
-    iconColor: '#6366F1',
-    bgColor: '#EEF2FF',
-    title: 'QR Tag Barang Kamu Dipindai',
-    body: 'QR Tag Tas Ransel kamu baru saja dipindai di dekat Perpustakaan Pusat. Ketuk untuk melihat posisi.',
-    timeText: '1j lalu',
-    time: dayjs().subtract(1, 'hour').toDate(),
-    isRead: true,
-  },
-  {
-    id: 'n4',
-    type: 'reward',
-    icon: 'gift',
-    iconColor: '#D97706',
-    bgColor: '#FEF3C7',
-    title: 'Reward Diterima',
-    body: 'Selamat! Kamu menerima apresiasi atas keberhasilan mengembalikan AirPods Pro ke pemiliknya.',
-    timeText: '1h lalu',
-    time: dayjs().subtract(1, 'day').toDate(),
-    isRead: true,
-  },
-  {
-    id: 'n5',
-    type: 'security',
-    icon: 'shield-checkmark',
-    iconColor: '#EF4444',
-    bgColor: '#FEF2F2',
-    title: 'Peringatan Keamanan',
-    body: 'Login perangkat baru terdeteksi pada akun Anda melalui Safari di macOS.',
-    timeText: '2h lalu',
-    time: dayjs().subtract(2, 'day').toDate(),
-    isRead: true,
-  },
-];
-
-// ─── Notification Item (Card berlatar putih dengan icon bulat tematik) ───────
 function NotifCard({ item, onPress }) {
   const scale = useRef(new Animated.Value(1)).current;
+  const meta = getNotificationMeta(item.type);
+  const isUnread = !item.is_read;
+
   const pressIn = () => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start();
   const pressOut = () => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start();
 
   return (
-    <Animated.View style={[{ transform: [{ scale }] }]}>
+    <Animated.View style={{ transform: [{ scale }] }}>
       <TouchableOpacity
-        style={[styles.notifCard, !item.isRead && styles.notifCardUnread]}
+        style={[styles.notifCard, isUnread && styles.notifCardUnread]}
         onPress={() => onPress(item)}
         onPressIn={pressIn}
         onPressOut={pressOut}
         activeOpacity={0.9}
+        accessibilityRole="button"
+        accessibilityLabel={`${meta.label}: ${item.title}`}
       >
-        {/* Left Circular Icon Chip */}
-        <View style={[styles.iconChip, { backgroundColor: item.bgColor }]}>
-          <Ionicons name={item.icon} size={22} color={item.iconColor} />
+        <View style={[styles.iconChip, { backgroundColor: meta.bgColor }]}>
+          <Ionicons name={meta.icon} size={22} color={meta.iconColor} />
         </View>
 
-        {/* Content Column */}
         <View style={styles.contentWrap}>
           <View style={styles.topRow}>
-            <Text style={[styles.cardTitle, !item.isRead && styles.cardTitleBold]} numberOfLines={1}>
+            <Text style={[styles.cardTitle, isUnread && styles.cardTitleBold]} numberOfLines={1}>
               {item.title}
             </Text>
-            <Text style={styles.cardTime}>{item.timeText || dayjs(item.time).fromNow()}</Text>
+            <Text style={styles.cardTime}>
+              {item.created_at ? dayjs(item.created_at).fromNow() : ''}
+            </Text>
           </View>
           <Text style={styles.cardBody} numberOfLines={3}>
             {item.body}
@@ -111,79 +56,121 @@ function NotifCard({ item, onPress }) {
   );
 }
 
-// ─── Notifications Screen ───────────────────────────────────────────────────
 export default function NotificationsScreen({ navigation }) {
-  const [notifications, setNotifications] = useState(DUMMY_NOTIFICATIONS);
+  const insets = useSafeAreaInsets();
+  const {
+    notifications, unreadCount, loading, error, refresh, markRead, markAllRead,
+  } = useNotifications();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const unreadCount = notifications.filter(n => !n.isRead).length;
-
-  const markAllRead = () => {
-    setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
   };
 
-  const handlePress = (item) => {
-    setNotifications(prev => prev.map(n => n.id === item.id ? { ...n, isRead: true } : n));
-    if (item.type === 'chat') {
-      navigation.navigate('Chats');
+  const handlePress = async (item) => {
+    await markRead(item.id);
+
+    if (item.type === 'new_lost_report' && item.report_id) {
+      navigation.navigate('Home', {
+        screen: 'ReportDetail',
+        params: { reportId: item.report_id },
+      });
     }
   };
 
-  const handleQrPress = () => {
-    Alert.alert('Scanner QR Tag', 'Fitur pemindai QR Tag JejaKampus untuk cek barang temuan.');
-  };
+  const showInitialLoading = loading && notifications.length === 0;
 
   return (
     <View style={styles.container}>
-      {/* Reference Screen 2 Top Header */}
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.circleBtn}
           onPress={() => navigation.goBack()}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
         >
           <Ionicons name="chevron-back" size={22} color={COLORS.textPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Notifications</Text>
+        <Text style={styles.headerTitle}>Notifikasi</Text>
 
         <TouchableOpacity
           style={styles.circleBtn}
-          onPress={handleQrPress}
+          onPress={handleRefresh}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Muat ulang notifikasi"
         >
-          <Ionicons name="qr-code-outline" size={20} color={COLORS.textPrimary} />
+          <Ionicons name="refresh" size={20} color={COLORS.textPrimary} />
         </TouchableOpacity>
       </View>
 
-      {/* Unread banner / Mark read action */}
       {unreadCount > 0 && (
         <View style={styles.unreadActionRow}>
-          <Text style={styles.unreadCountBadge}>{unreadCount} Belum Dibaca</Text>
-          <TouchableOpacity onPress={markAllRead} activeOpacity={0.7}>
+          <Text style={styles.unreadCountBadge}>{unreadCount} belum dibaca</Text>
+          <TouchableOpacity
+            onPress={markAllRead}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Tandai semua notifikasi dibaca"
+          >
             <Text style={styles.markReadText}>Tandai semua dibaca</Text>
           </TouchableOpacity>
         </View>
       )}
 
-      {/* Notifications Cards Feed */}
-      <FlatList
-        data={notifications}
-        keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <NotifCard item={item} onPress={handlePress} />
-        )}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <View style={styles.emptyIconWrap}>
-              <Ionicons name="notifications-off-outline" size={40} color={COLORS.textMuted} />
-            </View>
-            <Text style={styles.emptyTitle}>Tidak ada notifikasi</Text>
-            <Text style={styles.emptySub}>Notifikasi aktivitas terbaru akan muncul di sini</Text>
+      {showInitialLoading ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.centerText}>Memuat notifikasi...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.center}>
+          <View style={styles.emptyIconWrap}>
+            <Ionicons name="cloud-offline-outline" size={40} color={COLORS.textSecondary} />
           </View>
-        }
-      />
+          <Text style={styles.emptyTitle}>Notifikasi gagal dimuat</Text>
+          <Text style={styles.emptySub}>{error}</Text>
+          <TouchableOpacity
+            style={styles.retryBtn}
+            onPress={handleRefresh}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+          >
+            <Text style={styles.retryText}>Coba lagi</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <FlatList
+          data={notifications}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => <NotifCard item={item} onPress={handlePress} />}
+          contentContainerStyle={[styles.listContent, { paddingBottom: 120 + insets.bottom }]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={COLORS.primary}
+              colors={[COLORS.primary]}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyWrap}>
+              <View style={styles.emptyIconWrap}>
+                <Ionicons name="notifications-off-outline" size={40} color={COLORS.textSecondary} />
+              </View>
+              <Text style={styles.emptyTitle}>Belum ada notifikasi</Text>
+              <Text style={styles.emptySub}>
+                Laporan barang hilang baru akan muncul di sini.
+              </Text>
+            </View>
+          }
+        />
+      )}
     </View>
   );
 }
@@ -231,8 +218,8 @@ const styles = StyleSheet.create({
   unreadCountBadge: {
     fontFamily: TYPOGRAPHY.fontFamily.medium,
     fontSize: 12,
-    color: COLORS.primary,
-    backgroundColor: COLORS.primary + '18',
+    color: COLORS.accent,
+    backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: RADIUS.full,
@@ -297,7 +284,7 @@ const styles = StyleSheet.create({
   cardTime: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     fontSize: 11,
-    color: '#A1A1AA',
+    color: COLORS.textSecondary,
     flexShrink: 0,
   },
   cardBody: {
@@ -305,6 +292,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#71717A',
     lineHeight: 18,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    paddingBottom: 80,
+  },
+  centerText: {
+    marginTop: 12,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: 13,
+    color: COLORS.textSecondary,
   },
   emptyWrap: {
     alignItems: 'center',
@@ -325,10 +325,25 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: COLORS.textPrimary,
     marginBottom: 4,
+    textAlign: 'center',
   },
   emptySub: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     fontSize: 13,
-    color: COLORS.textMuted,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  retryBtn: {
+    marginTop: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.primary,
+  },
+  retryText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: 13,
+    color: COLORS.accent,
   },
 });

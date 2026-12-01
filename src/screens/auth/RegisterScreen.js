@@ -21,10 +21,6 @@ export default function RegisterScreen({ navigation }) {
   const [success, setSuccess] = useState('');
 
   const handleRegister = async () => {
-    if (!isOnline) {
-      setError('Tidak ada koneksi internet. Periksa jaringan Anda.');
-      return;
-    }
     if (!email.trim() || !password) {
       setError('Email dan password wajib diisi.');
       return;
@@ -64,7 +60,7 @@ export default function RegisterScreen({ navigation }) {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-      <LinearGradient colors={[COLORS.background, COLORS.headerBackground]} style={StyleSheet.absoluteFillObject} />
+      <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={StyleSheet.absoluteFillObject} />
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />

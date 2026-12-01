@@ -2,12 +2,14 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, ActivityIndicator, StyleSheet, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { useAuth } from '../context/AuthContext';
 import { COLORS, TYPOGRAPHY } from '../constants/theme';
+import { navigationRef } from './navigationRef';
 
 // Auth Screens
 import LoginScreen from '../screens/auth/LoginScreen';
@@ -15,6 +17,7 @@ import RegisterScreen from '../screens/auth/RegisterScreen';
 
 // Main Screens
 import HomeScreen from '../screens/main/HomeScreen';
+import FoundPhotosScreen from '../screens/main/FoundPhotosScreen';
 import MapScreen from '../screens/main/MapScreen';
 import ChatsListScreen from '../screens/main/ChatsListScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
@@ -39,6 +42,7 @@ function HomeStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Feed" component={HomeScreen} />
+      <Stack.Screen name="FoundPhotos" component={FoundPhotosScreen} />
       <Stack.Screen name="ReportDetail" component={ReportDetailScreen} />
       <Stack.Screen name="CreateReport" component={CreateReportScreen} />
     </Stack.Navigator>
@@ -47,6 +51,7 @@ function HomeStack() {
 
 // Custom Tab Bar — Modern Floating Dock matching reference design
 function CustomTabBar({ state, descriptors, navigation }) {
+  const insets = useSafeAreaInsets();
   const tabs = [
     { name: 'Home', icon: 'home-outline', activeIcon: 'home', label: 'Home' },
     { name: 'Map', icon: 'compass-outline', activeIcon: 'compass', label: 'Explore' },
@@ -56,7 +61,11 @@ function CustomTabBar({ state, descriptors, navigation }) {
   ];
 
   return (
-    <View style={tabStyles.container}>
+    <View style={[tabStyles.container, {
+      bottom: insets.bottom + 12,
+      left: 20 + insets.left,
+      right: 20 + insets.right,
+    }]}>
       <View style={tabStyles.dock}>
         {tabs.map((tab) => {
           if (tab.isCenter) {
@@ -136,7 +145,7 @@ export default function AppNavigator() {
   if (loading) {
     return (
       <View style={styles.loading}>
-        <LinearGradient colors={[COLORS.background, COLORS.headerBackground]} style={StyleSheet.absoluteFillObject} />
+        <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={StyleSheet.absoluteFillObject} />
         <View style={styles.loadingLogo}>
           <Text style={styles.loadingLogoText}>J</Text>
         </View>
@@ -146,7 +155,7 @@ export default function AppNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {user ? (
           <>
@@ -178,9 +187,6 @@ const styles = StyleSheet.create({
 const tabStyles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: Platform.OS === 'ios' ? 24 : 16,
-    left: 20,
-    right: 20,
   },
   dock: {
     flexDirection: 'row',

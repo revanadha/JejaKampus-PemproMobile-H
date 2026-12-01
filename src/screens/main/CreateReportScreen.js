@@ -10,6 +10,7 @@ import { supabase } from '../../config/supabase';
 import { createReport } from '../../services/reportService';
 import { useAuth } from '../../context/AuthContext';
 import { useNetwork } from '../../context/NetworkContext';
+import LocationPickerMap from '../../components/LocationPickerMap';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, CAMPUS_LOCATIONS } from '../../constants/theme';
 
 import { base64ToArrayBuffer } from '../../utils/storageHelper';
@@ -191,6 +192,7 @@ export default function CreateReportScreen({ navigation, route }) {
   };
 
   const dropOffLocations = CAMPUS_LOCATIONS.filter(l => l.isDropOff);
+  const selectedLocation = CAMPUS_LOCATIONS.find(l => l.id === form.locationId);
 
   return (
     <View style={styles.container}>
@@ -303,6 +305,21 @@ export default function CreateReportScreen({ navigation, route }) {
 
         {/* Location */}
         <Text style={styles.label}>Lokasi Terakhir Terlihat *</Text>
+        <Text style={styles.locationHint}>Ketuk salah satu titik di peta untuk memilih lokasi.</Text>
+        <LocationPickerMap
+          selectedId={form.locationId}
+          onSelect={(locationId) => update('locationId', locationId)}
+        />
+        <View style={styles.selectedLocationRow}>
+          <Ionicons
+            name={selectedLocation ? 'location' : 'location-outline'}
+            size={16}
+            color={selectedLocation ? COLORS.primary : COLORS.textMuted}
+          />
+          <Text style={[styles.selectedLocationText, !selectedLocation && styles.selectedLocationTextEmpty]}>
+            {selectedLocation ? `Titik dipilih: ${selectedLocation.name}` : 'Belum ada titik lokasi dipilih'}
+          </Text>
+        </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.base }}>
           <View style={{ flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.base }}>
             {CAMPUS_LOCATIONS.filter(l => !l.isDropOff).map(loc => (
@@ -400,7 +417,7 @@ export default function CreateReportScreen({ navigation, route }) {
         {/* Submit */}
         <TouchableOpacity style={styles.submitBtn} onPress={handleSubmit} disabled={loading} activeOpacity={0.85}>
           <LinearGradient
-            colors={type === 'lost' ? [COLORS.lost, '#FF8C00'] : [COLORS.found, COLORS.accent]}
+            colors={type === 'lost' ? [COLORS.lost, COLORS.lostDark] : [COLORS.found, COLORS.foundDark]}
             style={styles.submitGradient}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
@@ -644,9 +661,32 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
   },
+  locationHint: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.sm,
+  },
+  selectedLocationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: SPACING.sm,
+  },
+  selectedLocationText: {
+    flex: 1,
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: COLORS.textPrimary,
+  },
+  selectedLocationTextEmpty: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    color: COLORS.textSecondary,
+  },
   locChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 44,
     gap: 6,
     paddingHorizontal: SPACING.md,
     paddingVertical: 8,

@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, CAMPUS_LOCATIONS } from '../../constants/theme';
@@ -16,6 +17,7 @@ dayjs.locale('id');
 export default function ReportDetailScreen({ route, navigation }) {
   const { reportId } = route.params;
   const { user, userProfile } = useAuth();
+  const insets = useSafeAreaInsets();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showClaimModal, setShowClaimModal] = useState(false);
@@ -120,7 +122,7 @@ export default function ReportDetailScreen({ route, navigation }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         {/* Image Gallery */}
         <View style={styles.imageContainer}>
           {report.images?.length > 0 ? (
@@ -229,14 +231,14 @@ export default function ReportDetailScreen({ route, navigation }) {
         <View style={styles.bottomBar}>
           {isClaimed ? (
             <TouchableOpacity style={styles.chatBtn} onPress={openChat}>
-              <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+              <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 <Ionicons name="chatbubbles" size={20} color="white" />
                 <Text style={styles.actionText}>Buka Chat</Text>
               </LinearGradient>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={styles.claimBtn} onPress={() => setShowClaimModal(true)}>
-              <LinearGradient colors={[COLORS.found, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+              <LinearGradient colors={[COLORS.found, COLORS.foundDark]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 <Ionicons name="hand-right" size={20} color="white" />
                 <Text style={styles.actionText}>Klaim Barang Ini</Text>
               </LinearGradient>
@@ -248,7 +250,7 @@ export default function ReportDetailScreen({ route, navigation }) {
       {isOwner && report.claimRequests?.length > 0 && (
         <View style={styles.bottomBar}>
           <TouchableOpacity style={styles.chatBtn} onPress={openChat}>
-            <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+            <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
               <Ionicons name="chatbubbles" size={20} color="white" />
               <Text style={styles.actionText}>Ada {report.claimRequests.length} Klaim — Buka Chat</Text>
             </LinearGradient>
@@ -279,7 +281,7 @@ export default function ReportDetailScreen({ route, navigation }) {
               onPress={handleClaim}
               disabled={claimLoading}
             >
-              <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+              <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 {claimLoading ? <ActivityIndicator color="white" /> : (
                   <>
                     <Ionicons name="checkmark-circle" size={20} color="white" />

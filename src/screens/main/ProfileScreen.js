@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useNetwork } from '../../context/NetworkContext';
@@ -52,7 +53,7 @@ function MenuItem({ icon, iconColor, bgColor, label, subtitle, onPress, last, ba
         </View>
         <View style={styles.menuItemRight}>
           {badge && (
-            <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.menuBadge}>
+            <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.menuBadge}>
               <Text style={styles.menuBadgeText}>{badge}</Text>
             </LinearGradient>
           )}
@@ -92,6 +93,7 @@ function ReportCard({ report, onPress }) {
 export default function ProfileScreen({ navigation }) {
   const { user, userProfile, logout } = useAuth();
   const { isOnline } = useNetwork();
+  const insets = useSafeAreaInsets();
   const [myReports, setMyReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
@@ -173,7 +175,7 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
 
         {/* ── Profile Header ─────────────────────────────── */}
         <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.profileHeader}>
@@ -192,7 +194,7 @@ export default function ProfileScreen({ navigation }) {
             activeOpacity={0.85}
           >
             <LinearGradient
-              colors={[COLORS.primary, COLORS.accent]}
+              colors={[COLORS.gradientStart, COLORS.gradientEnd]}
               style={styles.avatarBg}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
             >
@@ -254,7 +256,7 @@ export default function ProfileScreen({ navigation }) {
                 onPress={() => { setLoading(true); fetchMyReports(); }}
                 disabled={!isOnline}
               >
-                <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.createReportGradient}
+                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.createReportGradient}
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                   <Ionicons name="refresh" size={16} color="white" />
                   <Text style={styles.createReportText}>Coba Lagi</Text>
@@ -263,7 +265,7 @@ export default function ProfileScreen({ navigation }) {
             </View>
           ) : myReports.length === 0 ? (
             <View style={styles.emptyReports}>
-              <LinearGradient colors={[COLORS.primary + '20', COLORS.accent + '08']} style={styles.emptyIcon}>
+              <LinearGradient colors={[COLORS.primary + '20', COLORS.primaryDark + '08']} style={styles.emptyIcon}>
                 <Ionicons name="document-outline" size={32} color={COLORS.primary} />
               </LinearGradient>
               <Text style={styles.emptyText}>Belum ada laporan</Text>
@@ -271,7 +273,7 @@ export default function ProfileScreen({ navigation }) {
                 style={styles.createReportBtn}
                 onPress={() => navigation.navigate('Home', { screen: 'CreateReport' })}
               >
-                <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.createReportGradient}
+                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.createReportGradient}
                   start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                   <Ionicons name="add" size={16} color="white" />
                   <Text style={styles.createReportText}>Buat Laporan</Text>

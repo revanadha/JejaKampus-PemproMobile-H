@@ -107,12 +107,12 @@ export default function EditProfileScreen({ navigation }) {
               {photoURI ? (
                 <Image source={{ uri: photoURI }} style={styles.avatarImg} />
               ) : (
-                <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.avatarGradient}>
+                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.avatarGradient}>
                   <Text style={styles.avatarInitial}>{initial}</Text>
                 </LinearGradient>
               )}
               <View style={styles.avatarEditBadge}>
-                <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.avatarEditGradient}>
+                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.avatarEditGradient}>
                   <Ionicons name="camera" size={14} color="white" />
                 </LinearGradient>
               </View>
@@ -151,7 +151,7 @@ export default function EditProfileScreen({ navigation }) {
         {/* Save Button */}
         <View style={styles.saveBtnWrap}>
           <TouchableOpacity onPress={handleSave} disabled={saving} activeOpacity={0.85}>
-            <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.saveBtn}
+            <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.saveBtn}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
               {saving
                 ? <Text style={styles.saveBtnText}>Menyimpan...</Text>

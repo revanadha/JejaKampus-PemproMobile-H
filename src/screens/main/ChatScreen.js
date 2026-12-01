@@ -173,7 +173,7 @@ export default function ChatScreen({ route, navigation }) {
             disabled={!inputText.trim()}
           >
             <LinearGradient
-              colors={inputText.trim() ? [COLORS.primary, COLORS.accent] : [COLORS.surfaceElevated, COLORS.surfaceElevated]}
+              colors={inputText.trim() ? [COLORS.gradientStart, COLORS.gradientEnd] : [COLORS.surfaceElevated, COLORS.surfaceElevated]}
               style={styles.sendGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
