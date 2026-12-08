@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, FlatList, TouchableOpacity,
   StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator,
@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
+import { PerfProfiler, measureAsync } from '../../utils/perfMonitor';
 import dayjs from 'dayjs';
 
 export default function ChatScreen({ route, navigation }) {
@@ -18,14 +19,20 @@ export default function ChatScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const flatListRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const scrollTimerRef = useRef(null);
 
-  const fetchMessages = async () => {
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .eq('chat_id', chatId)
-      .order('created_at', { ascending: true });
-      
+  const fetchMessages = useCallback(async () => {
+    const { data, error } = await measureAsync('ChatScreen.fetchMessages', () =>
+      supabase
+        .from('messages')
+        .select('*')
+        .eq('chat_id', chatId)
+        .order('created_at', { ascending: true })
+    );
+
+    if (!isMountedRef.current) return;
+
     if (!error && data) {
       setMessages(data.map(d => ({
         id: d.id,
@@ -37,22 +44,31 @@ export default function ChatScreen({ route, navigation }) {
       })));
     }
     setLoading(false);
-    setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
-  };
+    if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+    scrollTimerRef.current = setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated: true });
+    }, 100);
+  }, [chatId]);
 
   useEffect(() => {
+    isMountedRef.current = true;
     fetchMessages();
-    
+
     const channel = supabase.channel(`public:messages:${chatId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` }, () => {
          fetchMessages();
       })
       .subscribe();
-      
+
     return () => {
+      isMountedRef.current = false;
+      if (scrollTimerRef.current) {
+        clearTimeout(scrollTimerRef.current);
+        scrollTimerRef.current = null;
+      }
       supabase.removeChannel(channel);
     };
-  }, [chatId]);
+  }, [chatId, fetchMessages]);
 
   const sendMessage = async () => {
     const text = inputText.trim();
@@ -79,7 +95,9 @@ export default function ChatScreen({ route, navigation }) {
     } catch (e) { console.error('Send message error:', e); }
   };
 
-  const renderMessage = ({ item, index }) => {
+  const keyExtractor = useCallback(item => item.id, []);
+
+  const renderMessage = useCallback(({ item, index }) => {
     const isMe = item.senderId === user.id;
     const showDate = index === 0 || !dayjs(messages[index - 1]?.createdAt).isSame(dayjs(item.createdAt), 'day');
 
@@ -101,7 +119,7 @@ export default function ChatScreen({ route, navigation }) {
         </View>
       </View>
     );
-  };
+  }, [messages, user.id]);
 
   return (
     <View style={styles.container}>
@@ -128,21 +146,27 @@ export default function ChatScreen({ route, navigation }) {
       {loading ? (
         <View style={styles.center}><ActivityIndicator color={COLORS.primary} /></View>
       ) : (
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          keyExtractor={item => item.id}
-          renderItem={renderMessage}
-          contentContainerStyle={styles.messageList}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
-            <View style={styles.emptyChat}>
-              <Ionicons name="chatbubbles-outline" size={50} color={COLORS.textMuted} />
-              <Text style={styles.emptyChatText}>Belum ada pesan</Text>
-              <Text style={styles.emptyChatSubtext}>Mulai percakapan untuk koordinasi pengembalian barang</Text>
-            </View>
-          }
-        />
+        <PerfProfiler id="ChatScreen">
+          <FlatList
+            ref={flatListRef}
+            data={messages}
+            keyExtractor={keyExtractor}
+            renderItem={renderMessage}
+            contentContainerStyle={styles.messageList}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={15}
+            maxToRenderPerBatch={10}
+            windowSize={9}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ListEmptyComponent={
+              <View style={styles.emptyChat}>
+                <Ionicons name="chatbubbles-outline" size={50} color={COLORS.textMuted} />
+                <Text style={styles.emptyChatText}>Belum ada pesan</Text>
+                <Text style={styles.emptyChatSubtext}>Mulai percakapan untuk koordinasi pengembalian barang</Text>
+              </View>
+            }
+          />
+        </PerfProfiler>
       )}
 
       {/* Input Bar */}

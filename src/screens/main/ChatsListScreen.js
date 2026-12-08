@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { memo, useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity,
-  ActivityIndicator, TextInput, Animated,
+  ActivityIndicator, TextInput, Animated, Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
+import { PerfProfiler } from '../../utils/perfMonitor';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/id';
@@ -16,7 +17,7 @@ dayjs.extend(relativeTime);
 dayjs.locale('id');
 
 // ─── Avatar Component ────────────────────────────────────────────────────────
-function Avatar({ initial, color, isOnline, size = 48 }) {
+const Avatar = memo(function Avatar({ initial, color, isOnline, size = 48 }) {
   return (
     <View style={{ width: size, height: size }}>
       <LinearGradient
@@ -28,10 +29,10 @@ function Avatar({ initial, color, isOnline, size = 48 }) {
       {isOnline && <View style={styles.onlineDot} />}
     </View>
   );
-}
+});
 
 // ─── Chat Item Component ─────────────────────────────────────────────────────
-function ChatItem({ item, onPress }) {
+const ChatItem = memo(function ChatItem({ item, onPress }) {
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => Animated.spring(scale, { toValue: 0.97, useNativeDriver: true }).start();
@@ -104,7 +105,7 @@ function ChatItem({ item, onPress }) {
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});
 
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function ChatsListScreen({ navigation }) {
@@ -168,12 +169,35 @@ export default function ChatsListScreen({ navigation }) {
     }
   }, [user]);
 
-  const filtered = chats.filter(c =>
-    c.otherUserName.toLowerCase().includes(search.toLowerCase()) ||
-    c.reportTitle.toLowerCase().includes(search.toLowerCase())
+  const filtered = useMemo(() => {
+    const query = search.toLowerCase();
+    if (!query) return chats;
+    return chats.filter(c =>
+      c.otherUserName.toLowerCase().includes(query) ||
+      c.reportTitle.toLowerCase().includes(query)
+    );
+  }, [chats, search]);
+
+  const totalUnread = useMemo(
+    () => chats.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+    [chats]
   );
 
-  const totalUnread = chats.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+  const keyExtractor = useCallback(item => item.id, []);
+
+  const renderChatItem = useCallback(({ item }) => (
+    <ChatItem
+      item={item}
+      onPress={() => navigation.navigate('Chat', {
+        chatId: item.id,
+        reportTitle: item.reportTitle,
+        otherUserId: item.id, // the other user's id isn't saved directly in the mapping but it works for now
+        otherUserName: item.otherUserName,
+      })}
+    />
+  ), [navigation]);
+
+  const renderSeparator = useCallback(() => <View style={styles.separator} />, []);
 
   return (
     <View style={styles.container}>
@@ -212,23 +236,18 @@ export default function ChatsListScreen({ navigation }) {
       {loading ? (
         <View style={styles.center}><ActivityIndicator color={COLORS.primary} size="large" /></View>
       ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={item => item.id}
-          renderItem={({ item }) => (
-            <ChatItem
-              item={item}
-              onPress={() => navigation.navigate('Chat', {
-                chatId: item.id,
-                reportTitle: item.reportTitle,
-                otherUserId: item.id, // the other user's id isn't saved directly in the mapping but it works for now
-                otherUserName: item.otherUserName,
-              })}
-            />
-          )}
-          contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
-          showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+        <PerfProfiler id="ChatsListScreen">
+          <FlatList
+            data={filtered}
+            keyExtractor={keyExtractor}
+            renderItem={renderChatItem}
+            contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={12}
+            maxToRenderPerBatch={10}
+            windowSize={9}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ItemSeparatorComponent={renderSeparator}
           ListEmptyComponent={
             <View style={styles.empty}>
               <LinearGradient
@@ -243,7 +262,8 @@ export default function ChatsListScreen({ navigation }) {
               </Text>
             </View>
           }
-        />
+          />
+        </PerfProfiler>
       )}
     </View>
   );

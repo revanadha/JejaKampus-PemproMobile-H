@@ -1,4 +1,4 @@
-﻿/**
+/**
  * reportService.js
  * CRUD lengkap untuk tabel 'reports' menggunakan apiService (token-based).
  *
@@ -22,6 +22,7 @@ export const getReports = async (options = {}) => {
     order: 'created_at.desc',
     limit: options.limit || 50,
   };
+  if (options.offset !== undefined) params.offset = options.offset;
   if (options.type) params.type = `eq.${options.type}`;
   if (options.category) params.category = `eq.${options.category}`;
   if (options.location_id) params.location_id = `eq.${options.location_id}`;

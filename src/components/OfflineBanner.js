@@ -14,9 +14,14 @@ const OfflineBanner = () => {
   const { isOnline, isChecking, checkNow } = useNetwork();
   const translateY = useRef(new Animated.Value(-80)).current;
   const wasOffline = useRef(false);
+  const hideTimerRef = useRef(null);
 
   useEffect(() => {
     if (!isOnline) {
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
       wasOffline.current = true;
       Animated.spring(translateY, {
         toValue: 0,
@@ -26,16 +31,24 @@ const OfflineBanner = () => {
       }).start();
     } else if (wasOffline.current) {
       // Kembali online: sembunyikan banner setelah jeda singkat
-      setTimeout(() => {
+      hideTimerRef.current = setTimeout(() => {
         Animated.timing(translateY, {
           toValue: -80,
           duration: 350,
           useNativeDriver: true,
         }).start();
         wasOffline.current = false;
+        hideTimerRef.current = null;
       }, 1500);
     }
-  }, [isOnline]);
+
+    return () => {
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    };
+  }, [isOnline, translateY]);
 
   return (
     <Animated.View style={[styles.banner, { transform: [{ translateY }] }]}>

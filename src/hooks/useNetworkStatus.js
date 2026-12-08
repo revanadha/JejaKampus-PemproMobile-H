@@ -59,10 +59,12 @@ const useNetworkStatus = () => {
   const [isChecking, setIsChecking] = useState(false);
   const intervalRef = useRef(null);
   const appStateRef = useRef(AppState.currentState);
+  const isMountedRef = useRef(true);
 
   const checkNow = async () => {
-    setIsChecking(true);
+    if (isMountedRef.current) setIsChecking(true);
     const online = await checkConnectivity();
+    if (!isMountedRef.current) return online;
     setIsOnline(online);
     setIsChecking(false);
     return online;
@@ -72,6 +74,7 @@ const useNetworkStatus = () => {
     if (intervalRef.current) return;
     intervalRef.current = setInterval(async () => {
       const online = await checkConnectivity();
+      if (!isMountedRef.current) return;
       if (online) {
         setIsOnline(true);
         stopPolling();
@@ -107,6 +110,7 @@ const useNetworkStatus = () => {
     const sub = AppState.addEventListener('change', handleAppStateChange);
 
     return () => {
+      isMountedRef.current = false;
       sub.remove();
       stopPolling();
     };

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity, Image,
-  ActivityIndicator, RefreshControl,
+  ActivityIndicator, RefreshControl, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import 'dayjs/locale/id';
 import { getReports } from '../../services/reportService';
 import { useNetwork } from '../../context/NetworkContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
+import { PerfProfiler, measureAsync } from '../../utils/perfMonitor';
 
 dayjs.extend(relativeTime);
 dayjs.locale('id');
@@ -25,7 +26,9 @@ export default function FoundPhotosScreen({ navigation }) {
 
   const fetchPhotos = useCallback(async () => {
     setError(null);
-    const { data, error: fetchError } = await getReports({ type: 'found', limit: 100 });
+    const { data, error: fetchError } = await measureAsync('FoundPhotosScreen.fetchPhotos', () =>
+      getReports({ type: 'found', limit: 100 })
+    );
 
     if (fetchError) {
       setError(fetchError.message || 'Gagal memuat foto temuan.');
@@ -49,12 +52,14 @@ export default function FoundPhotosScreen({ navigation }) {
     fetchPhotos();
   }, [fetchPhotos]);
 
-  const onRefresh = () => {
+  const onRefresh = useCallback(() => {
     setRefreshing(true);
     fetchPhotos();
-  };
+  }, [fetchPhotos]);
 
-  const renderPhoto = ({ item }) => (
+  const keyExtractor = useCallback(item => item.id, []);
+
+  const renderPhoto = useCallback(({ item }) => (
     <TouchableOpacity
       style={styles.card}
       onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
@@ -82,7 +87,7 @@ export default function FoundPhotosScreen({ navigation }) {
         </Text>
       </View>
     </TouchableOpacity>
-  );
+  ), [navigation]);
 
   if (loading) {
     return (
@@ -118,17 +123,22 @@ export default function FoundPhotosScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      <FlatList
-        data={photos}
-        keyExtractor={item => item.id}
-        renderItem={renderPhoto}
-        numColumns={2}
-        columnWrapperStyle={styles.gridRow}
+      <PerfProfiler id="FoundPhotosScreen">
+        <FlatList
+          data={photos}
+          keyExtractor={keyExtractor}
+          renderItem={renderPhoto}
+          numColumns={2}
+          columnWrapperStyle={styles.gridRow}
           contentContainerStyle={[styles.gridContent, { paddingBottom: 120 + insets.bottom }]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
-        }
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+          }
         ListEmptyComponent={
           error ? (
             <View style={styles.empty}>
@@ -168,7 +178,8 @@ export default function FoundPhotosScreen({ navigation }) {
             </View>
           )
         }
-      />
+        />
+      </PerfProfiler>
     </View>
   );
 }

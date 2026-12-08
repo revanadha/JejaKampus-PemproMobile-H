@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES } from '../constants/theme';
@@ -8,10 +8,13 @@ import 'dayjs/locale/id';
 dayjs.extend(relativeTime);
 dayjs.locale('id');
 
-export default function ReportCard({ report, onPress, onLongPress }) {
-  const category = CATEGORIES.find(c => c.id === report.category);
+function ReportCard({ report, onPress, onLongPress }) {
+  const category = useMemo(() => CATEGORIES.find(c => c.id === report.category), [report.category]);
   const isLost = report.type === 'lost';
-  const timeAgo = report.createdAt?.toDate ? dayjs(report.createdAt.toDate()).fromNow() : '';
+  const timeAgo = useMemo(
+    () => (report.createdAt?.toDate ? dayjs(report.createdAt.toDate()).fromNow() : ''),
+    [report.createdAt]
+  );
 
   return (
     <TouchableOpacity style={styles.card} onPress={onPress} onLongPress={onLongPress} activeOpacity={0.85}>
@@ -92,6 +95,8 @@ export default function ReportCard({ report, onPress, onLongPress }) {
     </TouchableOpacity>
   );
 }
+
+export default memo(ReportCard);
 
 const styles = StyleSheet.create({
   card: {

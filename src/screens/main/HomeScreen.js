@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, TextInput, RefreshControl, ScrollView,
-  ActivityIndicator, Image,
+  ActivityIndicator, Image, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,6 +14,21 @@ import { useNotifications } from '../../context/NotificationContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, SHADOWS } from '../../constants/theme';
 import ReportCard from '../../components/ReportCard';
 import FilterModal from '../../components/FilterModal';
+import { PerfProfiler, measureAsync, logMemory } from '../../utils/perfMonitor';
+
+const PAGE_SIZE = 20;
+
+const mapReport = d => ({
+  ...d,
+  locationId: d.location_id,
+  locationName: d.location_name,
+  authorName: d.author_name,
+  authorRole: d.author_role,
+  createdAt: { toDate: () => new Date(d.created_at) },
+  dropOffStatus: d.drop_off_status,
+  dropOffLocationName: d.drop_off_location_name,
+  hasDropOff: d.has_drop_off,
+});
 
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useAuth();
@@ -23,41 +38,55 @@ export default function HomeScreen({ navigation }) {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const [fetchError, setFetchError] = useState(null);
   const [activeType, setActiveType] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilter, setShowFilter] = useState(false);
   const [filters, setFilters] = useState({ location: null, dateRange: null });
+  const isMountedRef = useRef(true);
+  const offsetRef = useRef(0);
 
-  const fetchReports = async () => {
+  const fetchReports = useCallback(async ({ reset = true } = {}) => {
     setFetchError(null);
-    const { data, error } = await getReports({
-      type: activeType !== 'all' ? activeType : undefined,
-      category: selectedCategory || undefined,
-      location_id: filters.location || undefined,
-      limit: 50,
-    });
+    const currentOffset = reset ? 0 : offsetRef.current;
+
+    const { data, error } = await measureAsync('HomeScreen.fetchReports', () =>
+      getReports({
+        type: activeType !== 'all' ? activeType : undefined,
+        category: selectedCategory || undefined,
+        location_id: filters.location || undefined,
+        limit: PAGE_SIZE,
+        offset: currentOffset,
+      })
+    );
+
+    if (!isMountedRef.current) return;
 
     if (error) {
       setFetchError(error.message || 'Gagal memuat laporan.');
     } else if (data) {
-      const mappedData = data.map(d => ({
-        ...d,
-        locationId: d.location_id,
-        locationName: d.location_name,
-        authorName: d.author_name,
-        authorRole: d.author_role,
-        createdAt: { toDate: () => new Date(d.created_at) },
-        dropOffStatus: d.drop_off_status,
-        dropOffLocationName: d.drop_off_location_name,
-        hasDropOff: d.has_drop_off,
-      }));
-      setReports(mappedData);
+      const mappedData = data.map(mapReport);
+      setHasMore(data.length === PAGE_SIZE);
+      offsetRef.current = currentOffset + data.length;
+
+      if (reset) {
+        setReports(mappedData);
+      } else {
+        setReports(prev => {
+          const seen = new Set(prev.map(item => item.id));
+          const next = mappedData.filter(item => !seen.has(item.id));
+          return [...prev, ...next];
+        });
+      }
+      logMemory('HomeScreen.fetchReports');
     }
     setLoading(false);
     setRefreshing(false);
-  };
+    setLoadingMore(false);
+  }, [activeType, selectedCategory, filters]);
 
   useEffect(() => {
     if (USE_MOCK) {
@@ -112,18 +141,20 @@ export default function HomeScreen({ navigation }) {
       return;
     }
 
-    fetchReports();
+    isMountedRef.current = true;
+    fetchReports({ reset: true });
 
     const channel = supabase.channel('public:reports')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => {
-         fetchReports();
+         fetchReports({ reset: true });
       })
       .subscribe();
 
     return () => {
+      isMountedRef.current = false;
       supabase.removeChannel(channel);
     };
-  }, [activeType, selectedCategory, filters]);
+  }, [activeType, selectedCategory, filters, fetchReports]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -133,15 +164,43 @@ export default function HomeScreen({ navigation }) {
     return 'Selamat Malam';
   };
 
-  const filtered = reports.filter(r =>
-    !searchQuery || r.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    r.description?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filtered = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    if (!query) return reports;
+    return reports.filter(r =>
+      r.title?.toLowerCase().includes(query) ||
+      r.description?.toLowerCase().includes(query)
+    );
+  }, [reports, searchQuery]);
 
-  const onRefresh = () => { 
-    setRefreshing(true); 
-    fetchReports();
-  };
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchReports({ reset: true });
+  }, [fetchReports]);
+
+  const loadMore = useCallback(() => {
+    if (USE_MOCK || loading || loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    fetchReports({ reset: false });
+  }, [loading, loadingMore, hasMore, fetchReports]);
+
+  const keyExtractor = useCallback(item => item.id, []);
+
+  const renderReportItem = useCallback(({ item }) => (
+    <ReportCard
+      report={item}
+      onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
+    />
+  ), [navigation]);
+
+  const renderFooter = useCallback(() => {
+    if (!loadingMore) return null;
+    return (
+      <View style={styles.footerLoader}>
+        <ActivityIndicator size="small" color={COLORS.primary} />
+      </View>
+    );
+  }, [loadingMore]);
 
   const QUICK_ACTIONS = [
     {
@@ -388,45 +447,52 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={filtered}
-        keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <ReportCard report={item} onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })} />
-        )}
-        ListHeaderComponent={renderHeader}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          fetchError ? (
-            <View style={styles.empty}>
-              <Ionicons
-                name={isOnline ? 'cloud-offline-outline' : 'wifi-outline'}
-                size={52}
-                color={COLORS.textMuted}
-              />
-              <Text style={styles.emptyTitle}>
-                {isOnline ? 'Gagal memuat data' : 'Tidak ada koneksi'}
-              </Text>
-              <Text style={styles.emptySubtitle}>{fetchError}</Text>
-              <TouchableOpacity
-                style={styles.retryBtn}
-                onPress={() => { setLoading(true); fetchReports(); }}
-                disabled={!isOnline}
-              >
-                <Text style={styles.retryBtnText}>Coba Lagi</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.empty}>
-              <Ionicons name="file-tray-outline" size={52} color={COLORS.textMuted} />
-              <Text style={styles.emptyTitle}>Tidak ada laporan</Text>
-              <Text style={styles.emptySubtitle}>Belum ada laporan yang sesuai filter.</Text>
-            </View>
-          )
-        }
-      />
+      <PerfProfiler id="HomeScreen">
+        <FlatList
+          data={filtered}
+          keyExtractor={keyExtractor}
+          renderItem={renderReportItem}
+          ListHeaderComponent={renderHeader}
+          ListFooterComponent={renderFooter}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
+          contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            fetchError ? (
+              <View style={styles.empty}>
+                <Ionicons
+                  name={isOnline ? 'cloud-offline-outline' : 'wifi-outline'}
+                  size={52}
+                  color={COLORS.textMuted}
+                />
+                <Text style={styles.emptyTitle}>
+                  {isOnline ? 'Gagal memuat data' : 'Tidak ada koneksi'}
+                </Text>
+                <Text style={styles.emptySubtitle}>{fetchError}</Text>
+                <TouchableOpacity
+                  style={styles.retryBtn}
+                  onPress={() => { setLoading(true); fetchReports({ reset: true }); }}
+                  disabled={!isOnline}
+                >
+                  <Text style={styles.retryBtnText}>Coba Lagi</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.empty}>
+                <Ionicons name="file-tray-outline" size={52} color={COLORS.textMuted} />
+                <Text style={styles.emptyTitle}>Tidak ada laporan</Text>
+                <Text style={styles.emptySubtitle}>Belum ada laporan yang sesuai filter.</Text>
+              </View>
+            )
+          }
+        />
+      </PerfProfiler>
 
       <FilterModal
         visible={showFilter}
@@ -774,5 +840,9 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     fontSize: TYPOGRAPHY.sizes.sm,
     color: '#18181B',
+  },
+  footerLoader: {
+    paddingVertical: SPACING.md,
+    alignItems: 'center',
   },
 });
