@@ -5,10 +5,12 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from '../../config/supabase';
 import { createReport } from '../../services/reportService';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { useNetwork } from '../../context/NetworkContext';
 import LocationPickerMap from '../../components/LocationPickerMap';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, CAMPUS_LOCATIONS } from '../../constants/theme';
@@ -17,7 +19,9 @@ import { base64ToArrayBuffer } from '../../utils/storageHelper';
 
 export default function CreateReportScreen({ navigation, route }) {
   const { user, userProfile } = useAuth();
+  const { colors } = useAppState();
   const { isOnline } = useNetwork();
+  const insets = useSafeAreaInsets();
   
   const initialType = route?.params?.type || 'lost';
   const initialImage = route?.params?.initialImage || null;
@@ -195,41 +199,47 @@ export default function CreateReportScreen({ navigation, route }) {
   const selectedLocation = CAMPUS_LOCATIONS.find(l => l.id === form.locationId);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} activeOpacity={0.7}>
-          <Ionicons name="arrow-back" size={20} color={COLORS.textPrimary} />
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 10, 44) }]}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Buat Laporan</Text>
-        <View style={{ width: 42 }} />
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Buat Laporan</Text>
+        <View style={{ width: 44 }} />
       </View>
 
       {/* Type Toggle */}
-      <View style={styles.typeToggle}>
+      <View style={[styles.typeToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <TouchableOpacity
           style={[styles.typeBtn, type === 'lost' && styles.typeBtnLost]}
           onPress={() => setType('lost')}
           activeOpacity={0.8}
         >
-          <Ionicons name="search-outline" size={17} color={type === 'lost' ? 'white' : COLORS.textSecondary} />
-          <Text style={[styles.typeBtnText, type === 'lost' && { color: 'white' }]}>Barang Hilang</Text>
+          <Ionicons name="search-outline" size={17} color={type === 'lost' ? 'white' : colors.textSecondary} />
+          <Text style={[styles.typeBtnText, { color: colors.textSecondary }, type === 'lost' && { color: 'white' }]}>Barang Hilang</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.typeBtn, type === 'found' && styles.typeBtnFound]}
           onPress={() => setType('found')}
           activeOpacity={0.8}
         >
-          <Ionicons name="camera-outline" size={17} color={type === 'found' ? 'white' : COLORS.textSecondary} />
-          <Text style={[styles.typeBtnText, type === 'found' && { color: 'white' }]}>Barang Ditemukan</Text>
+          <Ionicons name="camera-outline" size={17} color={type === 'found' ? 'white' : colors.textSecondary} />
+          <Text style={[styles.typeBtnText, { color: colors.textSecondary }, type === 'found' && { color: 'white' }]}>Barang Ditemukan</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: Math.max(insets.bottom + 40, 60) }]} showsVerticalScrollIndicator={false}>
         {/* Photo Section */}
         <View style={styles.sectionHeaderRow}>
-          <Text style={styles.sectionTitle}>Foto Barang</Text>
-          <Text style={styles.photoCountText}>{images.length}/4 Foto</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Foto Barang</Text>
+          <Text style={[styles.photoCountText, { color: colors.textMuted }]}>{images.length}/4 Foto</Text>
         </View>
 
         {/* Camera Sensor & Gallery Action Buttons */}

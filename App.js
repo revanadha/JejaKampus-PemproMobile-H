@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import {
@@ -12,11 +12,38 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider } from './src/context/AuthContext';
+import { AppStateProvider, useAppState } from './src/context/AppStateContext';
 import { NetworkProvider } from './src/context/NetworkContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import OfflineBanner from './src/components/OfflineBanner';
+import LifecycleBanner from './src/components/LifecycleBanner';
 import { COLORS } from './src/constants/theme';
+
+function AppShell() {
+  const { isDarkMode, colors, prefsLoaded } = useAppState();
+
+  if (!prefsLoaded) {
+    return (
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <AuthProvider>
+      <NotificationProvider>
+        <StatusBar style={isDarkMode ? 'light' : 'dark'} backgroundColor={colors.background} />
+        <AppNavigator />
+        {/* Banner global offline - muncul di atas semua layar */}
+        <OfflineBanner />
+        {/* Banner global lifecycle - muncul saat kembali dari background */}
+        <LifecycleBanner />
+      </NotificationProvider>
+    </AuthProvider>
+  );
+}
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -38,14 +65,9 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <NetworkProvider>
-          <AuthProvider>
-            <NotificationProvider>
-              <StatusBar style="dark" backgroundColor={COLORS.background} />
-              <AppNavigator />
-              {/* Banner global offline - muncul di atas semua layar */}
-              <OfflineBanner />
-            </NotificationProvider>
-          </AuthProvider>
+          <AppStateProvider>
+            <AppShell />
+          </AppStateProvider>
         </NetworkProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

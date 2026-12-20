@@ -2,30 +2,37 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES } from '../constants/theme';
+import { useAppState } from '../context/AppStateContext';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/id';
 dayjs.extend(relativeTime);
 dayjs.locale('id');
 
-export default function ReportCard({ report, onPress, onLongPress }) {
+function ReportCard({ report, onPress, onLongPress }) {
+  const { colors } = useAppState();
   const category = CATEGORIES.find(c => c.id === report.category);
   const isLost = report.type === 'lost';
   const timeAgo = report.createdAt?.toDate ? dayjs(report.createdAt.toDate()).fromNow() : '';
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress} onLongPress={onLongPress} activeOpacity={0.85}>
+    <TouchableOpacity
+      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      activeOpacity={0.85}
+    >
       <View style={styles.content}>
         {/* Top row */}
         <View style={styles.topRow}>
           {/* Type badge — clean, non-capsule (R-09) */}
-          <View style={[styles.typeBadge, { backgroundColor: isLost ? COLORS.lost + '18' : COLORS.found + '18' }]}>
+          <View style={[styles.typeBadge, { backgroundColor: isLost ? colors.lost + '18' : colors.found + '18' }]}>
             <Ionicons
               name={isLost ? 'search-outline' : 'checkmark-circle-outline'}
               size={12}
-              color={isLost ? COLORS.lost : COLORS.found}
+              color={isLost ? colors.lost : colors.found}
             />
-            <Text style={[styles.typeText, { color: isLost ? COLORS.lost : COLORS.found }]}>
+            <Text style={[styles.typeText, { color: isLost ? colors.lost : colors.found }]}>
               {isLost ? 'Hilang' : 'Ditemukan'}
             </Text>
           </View>
@@ -38,7 +45,7 @@ export default function ReportCard({ report, onPress, onLongPress }) {
             </View>
           )}
 
-          <Text style={styles.time}>{timeAgo}</Text>
+          <Text style={[styles.time, { color: colors.textMuted }]}>{timeAgo}</Text>
         </View>
 
         {/* Image + info */}
@@ -46,44 +53,44 @@ export default function ReportCard({ report, onPress, onLongPress }) {
           {report.images?.length > 0 ? (
             <Image source={{ uri: report.images[0] }} style={styles.thumbnail} />
           ) : (
-            <View style={[styles.noImageThumb, { backgroundColor: category?.color + '15' || COLORS.surfaceElevated }]}>
-              <Ionicons name={category?.icon || 'help-outline'} size={24} color={category?.color || COLORS.textMuted} />
+            <View style={[styles.noImageThumb, { backgroundColor: category?.color + '15' || colors.surfaceElevated }]}>
+              <Ionicons name={category?.icon || 'help-outline'} size={24} color={category?.color || colors.textMuted} />
             </View>
           )}
 
           <View style={styles.info}>
-            <Text style={styles.title} numberOfLines={2}>{report.title}</Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>{report.title}</Text>
             <View style={styles.locationRow}>
-              <Ionicons name="location-outline" size={13} color={COLORS.textMuted} />
-              <Text style={styles.location} numberOfLines={1}>{report.locationName || 'Lokasi tidak diketahui'}</Text>
+              <Ionicons name="location-outline" size={13} color={colors.textMuted} />
+              <Text style={[styles.location, { color: colors.textSecondary }]} numberOfLines={1}>{report.locationName || 'Lokasi tidak diketahui'}</Text>
             </View>
             {report.description ? (
-              <Text style={styles.description} numberOfLines={2}>{report.description}</Text>
+              <Text style={[styles.description, { color: colors.textSecondary }]} numberOfLines={2}>{report.description}</Text>
             ) : null}
           </View>
         </View>
 
         {/* Bottom row */}
-        <View style={styles.bottomRow}>
+        <View style={[styles.bottomRow, { borderTopColor: colors.borderLight }]}>
           <View style={styles.authorInfo}>
             <View style={styles.authorDot} />
-            <Text style={styles.authorName}>{report.authorName || 'Anonim'}</Text>
+            <Text style={[styles.authorName, { color: colors.textSecondary }]}>{report.authorName || 'Anonim'}</Text>
             {report.authorRole && (
-              <Text style={styles.authorRole}>· {report.authorRole}</Text>
+              <Text style={[styles.authorRole, { color: colors.textMuted }]}>· {report.authorRole}</Text>
             )}
           </View>
 
           <View style={styles.badges}>
             {report.hasDropOff && (
               <View style={styles.dropOffBadge}>
-                <Ionicons name="shield-checkmark" size={11} color={COLORS.accent} />
-                <Text style={styles.dropOffText}>Di Pos Satpam</Text>
+                <Ionicons name="shield-checkmark" size={11} color={colors.accent} />
+                <Text style={[styles.dropOffText, { color: colors.accent }]}>Di Pos Satpam</Text>
               </View>
             )}
             {report.status === 'resolved' && (
               <View style={styles.resolvedBadge}>
-                <Ionicons name="checkmark-circle" size={11} color={COLORS.found} />
-                <Text style={styles.resolvedText}>Selesai</Text>
+                <Ionicons name="checkmark-circle" size={11} color={colors.found} />
+                <Text style={[styles.resolvedText, { color: colors.found }]}>Selesai</Text>
               </View>
             )}
           </View>
@@ -92,6 +99,8 @@ export default function ReportCard({ report, onPress, onLongPress }) {
     </TouchableOpacity>
   );
 }
+
+export default React.memo(ReportCard);
 
 const styles = StyleSheet.create({
   card: {

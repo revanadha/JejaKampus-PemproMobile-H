@@ -1,14 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, TextInput, RefreshControl, ScrollView,
-  ActivityIndicator, Image,
+  ActivityIndicator, Image, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase, USE_MOCK } from '../../config/supabase';
 import { getReports } from '../../services/reportService';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { useNetwork } from '../../context/NetworkContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, SHADOWS } from '../../constants/theme';
@@ -17,6 +18,7 @@ import FilterModal from '../../components/FilterModal';
 
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useAuth();
+  const { preferences, resumeEventId, colors } = useAppState();
   const { isOnline } = useNetwork();
   const { unreadCount } = useNotifications();
   const insets = useSafeAreaInsets();
@@ -30,8 +32,8 @@ export default function HomeScreen({ navigation }) {
   const [showFilter, setShowFilter] = useState(false);
   const [filters, setFilters] = useState({ location: null, dateRange: null });
 
-  const fetchReports = async () => {
-    setFetchError(null);
+  const fetchReports = async ({ silent = false } = {}) => {
+    if (!silent) setFetchError(null);
     const { data, error } = await getReports({
       type: activeType !== 'all' ? activeType : undefined,
       category: selectedCategory || undefined,
@@ -40,7 +42,7 @@ export default function HomeScreen({ navigation }) {
     });
 
     if (error) {
-      setFetchError(error.message || 'Gagal memuat laporan.');
+      if (!silent) setFetchError(error.message || 'Gagal memuat laporan.');
     } else if (data) {
       const mappedData = data.map(d => ({
         ...d,
@@ -125,89 +127,143 @@ export default function HomeScreen({ navigation }) {
     };
   }, [activeType, selectedCategory, filters]);
 
+  useEffect(() => {
+    if (resumeEventId > 0 && !USE_MOCK) {
+      const timer = setTimeout(() => {
+        fetchReports({ silent: true });
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [resumeEventId]);
+
   const getGreeting = () => {
     const hour = new Date().getHours();
+    if (preferences?.language === 'English') {
+      if (hour < 12) return 'Good Morning';
+      if (hour < 18) return 'Good Afternoon';
+      return 'Good Evening';
+    }
     if (hour < 11) return 'Selamat Pagi';
     if (hour < 15) return 'Selamat Siang';
     if (hour < 18) return 'Selamat Sore';
     return 'Selamat Malam';
   };
 
-  const filtered = reports.filter(r =>
-    !searchQuery || r.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    r.description?.toLowerCase().includes(searchQuery.toLowerCase())
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const now = Date.now();
+    const maxAgeMs =
+      filters.dateRange === 'today'
+        ? 24 * 60 * 60 * 1000
+        : filters.dateRange === 'week'
+          ? 7 * 24 * 60 * 60 * 1000
+          : filters.dateRange === 'month'
+            ? 30 * 24 * 60 * 60 * 1000
+            : null;
+
+    return reports.filter((r) => {
+      if (query) {
+        const matchTitle = r.title?.toLowerCase().includes(query);
+        const matchDesc = r.description?.toLowerCase().includes(query);
+        const matchLoc = r.locationName?.toLowerCase().includes(query);
+        if (!matchTitle && !matchDesc && !matchLoc) return false;
+      }
+      if (maxAgeMs) {
+        const createdDate = r.createdAt?.toDate ? r.createdAt.toDate() : null;
+        if (createdDate && now - createdDate.getTime() > maxAgeMs) return false;
+      }
+      return true;
+    });
+  }, [reports, searchQuery, filters.dateRange]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchReports();
+  }, [activeType, selectedCategory, filters]);
+
+  const QUICK_ACTIONS = useMemo(
+    () => [
+      {
+        id: 'report_lost',
+        label: 'Lapor Hilang',
+        icon: 'search',
+        isDark: true,
+        onPress: () => navigation.navigate('CreateReport', { type: 'lost' }),
+      },
+      {
+        id: 'found_photos',
+        label: 'Foto Temuan',
+        icon: 'images-outline',
+        isDark: false,
+        onPress: () => navigation.navigate('FoundPhotos'),
+      },
+      {
+        id: 'drop_off',
+        label: 'Pos Satpam',
+        icon: 'shield-checkmark-outline',
+        isDark: false,
+        onPress: () => {
+          setSelectedCategory(null);
+          setActiveType('found');
+        },
+      },
+      {
+        id: 'status_check',
+        label: 'Status Temuan',
+        icon: 'checkmark-circle-outline',
+        isDark: false,
+        onPress: () => setActiveType('all'),
+      },
+      {
+        id: 'map_campus',
+        label: 'Peta Kampus',
+        icon: 'compass-outline',
+        isDark: false,
+        onPress: () => navigation.navigate('Map'),
+      },
+    ],
+    [navigation]
   );
 
-  const onRefresh = () => { 
-    setRefreshing(true); 
-    fetchReports();
-  };
-
-  const QUICK_ACTIONS = [
-    {
-      id: 'report_lost',
-      label: 'Lapor Hilang',
-      icon: 'search',
-      isDark: true,
-      onPress: () => navigation.navigate('CreateReport', { type: 'lost' }),
-    },
-    {
-      id: 'found_photos',
-      label: 'Foto Temuan',
-      icon: 'images-outline',
-      isDark: false,
-      onPress: () => navigation.navigate('FoundPhotos'),
-    },
-    {
-      id: 'drop_off',
-      label: 'Pos Satpam',
-      icon: 'shield-checkmark-outline',
-      isDark: false,
-      onPress: () => {
-        setSelectedCategory(null);
-        setActiveType('found');
-      },
-    },
-    {
-      id: 'status_check',
-      label: 'Status Temuan',
-      icon: 'checkmark-circle-outline',
-      isDark: false,
-      onPress: () => setActiveType('all'),
-    },
-    {
-      id: 'map_campus',
-      label: 'Peta Kampus',
-      icon: 'compass-outline',
-      isDark: false,
-      onPress: () => navigation.navigate('Map'),
-    },
-  ];
+  const renderReportItem = useCallback(
+    ({ item }) => (
+      <ReportCard
+        report={item}
+        onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
+      />
+    ),
+    [navigation]
+  );
 
   const renderHeader = () => (
-    <View style={styles.headerContainer}>
+    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top + 10, 44) }]}>
       {/* Top Greeting Header (Reference Screen 1) */}
       <View style={styles.topBar}>
         <View style={styles.userProfileRow}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarLetter}>
-              {(userProfile?.display_name || 'U')[0].toUpperCase()}
-            </Text>
+          <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            {userProfile?.photo_url ? (
+              <Image source={{ uri: userProfile.photo_url }} style={styles.avatarImg} />
+            ) : (
+              <Text style={[styles.avatarLetter, { color: colors.textPrimary }]}>
+                {(userProfile?.display_name || 'U')[0].toUpperCase()}
+              </Text>
+            )}
           </View>
           <View style={styles.userTexts}>
-            <Text style={styles.greetingSubtext}>{getGreeting()}</Text>
-            <Text style={styles.greetingName}>
+            <Text style={[styles.greetingSubtext, { color: colors.textSecondary }]}>{getGreeting()}</Text>
+            <Text style={[styles.greetingName, { color: colors.textPrimary }]}>
               {userProfile?.display_name || 'Mahasiswa UMM'}
             </Text>
           </View>
         </View>
 
         <TouchableOpacity
-          style={styles.notifBtn}
+          style={[styles.notifBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => navigation.navigate('Notifications')}
           activeOpacity={0.8}
         >
-          <Ionicons name="notifications-outline" size={22} color={COLORS.textPrimary} />
+          <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
           {unreadCount > 0 && (
             <View style={styles.notifBadge}>
               <Text style={styles.notifBadgeText}>
@@ -220,18 +276,18 @@ export default function HomeScreen({ navigation }) {
 
       {/* Search Bar with Yellow Filter Button */}
       <View style={styles.searchRow}>
-        <View style={styles.searchInputWrap}>
-          <Ionicons name="search-outline" size={19} color={COLORS.textMuted} />
+        <View style={[styles.searchInputWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Ionicons name="search-outline" size={19} color={colors.textMuted} />
           <TextInput
-            style={styles.searchInput}
+            style={[styles.searchInput, { color: colors.textPrimary }]}
             placeholder="Cari barang hilang, kategori, lokasi..."
-            placeholderTextColor={COLORS.textMuted}
+            placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
           {searchQuery ? (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -253,14 +309,21 @@ export default function HomeScreen({ navigation }) {
             onPress={action.onPress}
             activeOpacity={0.8}
           >
-            <View style={[styles.actionIconBox, action.isDark ? styles.actionIconDark : styles.actionIconWhite]}>
+            <View
+              style={[
+                styles.actionIconBox,
+                action.isDark
+                  ? styles.actionIconDark
+                  : [styles.actionIconWhite, { backgroundColor: colors.surface, borderColor: colors.border }],
+              ]}
+            >
               <Ionicons
                 name={action.icon}
                 size={22}
-                color={action.isDark ? COLORS.primary : COLORS.textPrimary}
+                color={action.isDark ? colors.primary : colors.textPrimary}
               />
             </View>
-            <Text style={styles.actionLabel} numberOfLines={1}>
+            <Text style={[styles.actionLabel, { color: colors.textSecondary }]} numberOfLines={1}>
               {action.label}
             </Text>
           </TouchableOpacity>
@@ -285,9 +348,9 @@ export default function HomeScreen({ navigation }) {
 
       {/* Section: Laporan Terbaru (Nearby Lost Items) */}
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Laporan Terbaru</Text>
+        <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Laporan Terbaru</Text>
         <TouchableOpacity onPress={() => setActiveType('all')}>
-          <Text style={styles.seeAllText}>Lihat Semua</Text>
+          <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>Lihat Semua</Text>
         </TouchableOpacity>
       </View>
 
@@ -299,26 +362,26 @@ export default function HomeScreen({ navigation }) {
         {reports.slice(0, 5).map(item => (
           <TouchableOpacity
             key={`nearby-${item.id}`}
-            style={styles.nearbyCard}
+            style={[styles.nearbyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
             onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
             activeOpacity={0.85}
           >
             {item.images?.length > 0 ? (
               <Image source={{ uri: item.images[0] }} style={styles.nearbyImage} />
             ) : (
-              <View style={styles.nearbyImageFallback}>
+              <View style={[styles.nearbyImageFallback, { backgroundColor: colors.surfaceElevated }]}>
                 <Ionicons
                   name={item.type === 'lost' ? 'search' : 'checkmark-circle'}
                   size={30}
-                  color={item.type === 'lost' ? COLORS.lost : COLORS.found}
+                  color={item.type === 'lost' ? colors.lost : colors.found}
                 />
               </View>
             )}
             <View style={styles.nearbyContent}>
-              <Text style={styles.nearbyTitle} numberOfLines={1}>{item.title}</Text>
+              <Text style={[styles.nearbyTitle, { color: colors.textPrimary }]} numberOfLines={1}>{item.title}</Text>
               <View style={styles.nearbyLocRow}>
-                <Ionicons name="location-outline" size={12} color={COLORS.textMuted} />
-                <Text style={styles.nearbyLocText} numberOfLines={1}>
+                <Ionicons name="location-outline" size={12} color={colors.textMuted} />
+                <Text style={[styles.nearbyLocText, { color: colors.textSecondary }]} numberOfLines={1}>
                   {item.locationName || 'Kampus III UMM'}
                 </Text>
               </View>
@@ -329,9 +392,9 @@ export default function HomeScreen({ navigation }) {
 
       {/* Section: Kategori Populer (Trending Categories) */}
       <View style={styles.sectionHeaderRow}>
-        <Text style={styles.sectionTitle}>Kategori Populer</Text>
+        <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Kategori Populer</Text>
         <TouchableOpacity onPress={() => setSelectedCategory(null)}>
-          <Text style={styles.seeAllText}>Reset</Text>
+          <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>Reset</Text>
         </TouchableOpacity>
       </View>
 
@@ -341,10 +404,14 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={styles.categoryScroll}
       >
         <TouchableOpacity
-          style={[styles.catPill, !selectedCategory && styles.catPillActive]}
+          style={[
+            styles.catPill,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            !selectedCategory && styles.catPillActive,
+          ]}
           onPress={() => setSelectedCategory(null)}
         >
-          <Text style={[styles.catPillText, !selectedCategory && styles.catPillTextActive]}>
+          <Text style={[styles.catPillText, { color: colors.textSecondary }, !selectedCategory && styles.catPillTextActive]}>
             Semua
           </Text>
         </TouchableOpacity>
@@ -353,15 +420,19 @@ export default function HomeScreen({ navigation }) {
           return (
             <TouchableOpacity
               key={cat.id}
-              style={[styles.catPill, isSelected && styles.catPillActive]}
+              style={[
+                styles.catPill,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                isSelected && styles.catPillActive,
+              ]}
               onPress={() => setSelectedCategory(isSelected ? null : cat.id)}
             >
               <Ionicons
                 name={cat.icon}
                 size={14}
-                color={isSelected ? '#18181B' : COLORS.textSecondary}
+                color={isSelected ? '#18181B' : colors.textSecondary}
               />
-              <Text style={[styles.catPillText, isSelected && styles.catPillTextActive]}>
+              <Text style={[styles.catPillText, { color: colors.textSecondary }, isSelected && styles.catPillTextActive]}>
                 {cat.name}
               </Text>
             </TouchableOpacity>
@@ -371,7 +442,7 @@ export default function HomeScreen({ navigation }) {
 
       {/* Feed List Title */}
       <View style={styles.feedHeaderRow}>
-        <Text style={styles.feedTitle}>
+        <Text style={[styles.feedTitle, { color: colors.textPrimary }]}>
           {filtered.length} Laporan Kampus
         </Text>
       </View>
@@ -380,24 +451,26 @@ export default function HomeScreen({ navigation }) {
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
         data={filtered}
         keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <ReportCard report={item} onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })} />
-        )}
-        ListHeaderComponent={renderHeader}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
+        renderItem={renderReportItem}
+        ListHeaderComponent={renderHeader()}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         ListEmptyComponent={
           fetchError ? (
             <View style={styles.empty}>
@@ -476,6 +549,11 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImg: {
+    width: '100%',
+    height: '100%',
   },
   avatarLetter: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,

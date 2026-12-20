@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useCallback } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity, Animated, Platform,
   ActivityIndicator, RefreshControl,
@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, TYPOGRAPHY, RADIUS } from '../../constants/theme';
 import { getNotificationMeta } from '../../constants/notificationTypes';
 import { useNotifications } from '../../context/NotificationContext';
+import { useAppState } from '../../context/AppStateContext';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/id';
@@ -15,7 +16,7 @@ import 'dayjs/locale/id';
 dayjs.extend(relativeTime);
 dayjs.locale('id');
 
-function NotifCard({ item, onPress }) {
+const NotifCard = React.memo(function NotifCard({ item, onPress, colors }) {
   const scale = useRef(new Animated.Value(1)).current;
   const meta = getNotificationMeta(item.type);
   const isUnread = !item.is_read;
@@ -26,7 +27,11 @@ function NotifCard({ item, onPress }) {
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
       <TouchableOpacity
-        style={[styles.notifCard, isUnread && styles.notifCardUnread]}
+        style={[
+          styles.notifCard,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+          isUnread && styles.notifCardUnread,
+        ]}
         onPress={() => onPress(item)}
         onPressIn={pressIn}
         onPressOut={pressOut}
@@ -40,36 +45,37 @@ function NotifCard({ item, onPress }) {
 
         <View style={styles.contentWrap}>
           <View style={styles.topRow}>
-            <Text style={[styles.cardTitle, isUnread && styles.cardTitleBold]} numberOfLines={1}>
+            <Text style={[styles.cardTitle, { color: colors.textPrimary }, isUnread && styles.cardTitleBold]} numberOfLines={1}>
               {item.title}
             </Text>
-            <Text style={styles.cardTime}>
+            <Text style={[styles.cardTime, { color: colors.textSecondary }]}>
               {item.created_at ? dayjs(item.created_at).fromNow() : ''}
             </Text>
           </View>
-          <Text style={styles.cardBody} numberOfLines={3}>
+          <Text style={[styles.cardBody, { color: colors.textSecondary }]} numberOfLines={3}>
             {item.body}
           </Text>
         </View>
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});
 
 export default function NotificationsScreen({ navigation }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppState();
   const {
     notifications, unreadCount, loading, error, refresh, markRead, markAllRead,
   } = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
 
-  const handleRefresh = async () => {
+  const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     await refresh();
     setRefreshing(false);
-  };
+  }, [refresh]);
 
-  const handlePress = async (item) => {
+  const handlePress = useCallback(async (item) => {
     await markRead(item.id);
 
     if (item.type === 'new_lost_report' && item.report_id) {
@@ -78,62 +84,67 @@ export default function NotificationsScreen({ navigation }) {
         params: { reportId: item.report_id },
       });
     }
-  };
+  }, [markRead, navigation]);
+
+  const renderItem = useCallback(
+    ({ item }) => <NotifCard item={item} onPress={handlePress} colors={colors} />,
+    [handlePress, colors]
+  );
 
   const showInitialLoading = loading && notifications.length === 0;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 10, 44) }]}>
         <TouchableOpacity
-          style={styles.circleBtn}
+          style={[styles.circleBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => navigation.goBack()}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Kembali"
         >
-          <Ionicons name="chevron-back" size={22} color={COLORS.textPrimary} />
+          <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Notifikasi</Text>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Notifikasi</Text>
 
         <TouchableOpacity
-          style={styles.circleBtn}
+          style={[styles.circleBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={handleRefresh}
           activeOpacity={0.7}
           accessibilityRole="button"
           accessibilityLabel="Muat ulang notifikasi"
         >
-          <Ionicons name="refresh" size={20} color={COLORS.textPrimary} />
+          <Ionicons name="refresh" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
       {unreadCount > 0 && (
         <View style={styles.unreadActionRow}>
-          <Text style={styles.unreadCountBadge}>{unreadCount} belum dibaca</Text>
+          <Text style={[styles.unreadCountBadge, { backgroundColor: colors.primaryLight, color: colors.accent }]}>{unreadCount} belum dibaca</Text>
           <TouchableOpacity
             onPress={markAllRead}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Tandai semua notifikasi dibaca"
           >
-            <Text style={styles.markReadText}>Tandai semua dibaca</Text>
+            <Text style={[styles.markReadText, { color: colors.textSecondary }]}>Tandai semua dibaca</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {showInitialLoading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.centerText}>Memuat notifikasi...</Text>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[styles.centerText, { color: colors.textSecondary }]}>Memuat notifikasi...</Text>
         </View>
       ) : error ? (
         <View style={styles.center}>
-          <View style={styles.emptyIconWrap}>
-            <Ionicons name="cloud-offline-outline" size={40} color={COLORS.textSecondary} />
+          <View style={[styles.emptyIconWrap, { backgroundColor: colors.surfaceElevated }]}>
+            <Ionicons name="cloud-offline-outline" size={40} color={colors.textSecondary} />
           </View>
-          <Text style={styles.emptyTitle}>Notifikasi gagal dimuat</Text>
-          <Text style={styles.emptySub}>{error}</Text>
+          <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Notifikasi gagal dimuat</Text>
+          <Text style={[styles.emptySub, { color: colors.textSecondary }]}>{error}</Text>
           <TouchableOpacity
             style={styles.retryBtn}
             onPress={handleRefresh}
@@ -147,24 +158,28 @@ export default function NotificationsScreen({ navigation }) {
         <FlatList
           data={notifications}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <NotifCard item={item} onPress={handlePress} />}
+          renderItem={renderItem}
           contentContainerStyle={[styles.listContent, { paddingBottom: 120 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={handleRefresh}
-              tintColor={COLORS.primary}
-              colors={[COLORS.primary]}
+              tintColor={colors.primary}
+              colors={[colors.primary]}
             />
           }
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
-              <View style={styles.emptyIconWrap}>
-                <Ionicons name="notifications-off-outline" size={40} color={COLORS.textSecondary} />
+              <View style={[styles.emptyIconWrap, { backgroundColor: colors.surfaceElevated }]}>
+                <Ionicons name="notifications-off-outline" size={40} color={colors.textSecondary} />
               </View>
-              <Text style={styles.emptyTitle}>Belum ada notifikasi</Text>
-              <Text style={styles.emptySub}>
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Belum ada notifikasi</Text>
+              <Text style={[styles.emptySub, { color: colors.textSecondary }]}>
                 Laporan barang hilang baru akan muncul di sini.
               </Text>
             </View>
@@ -185,7 +200,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 56 : 46,
     paddingBottom: 16,
   },
   circleBtn: {
@@ -251,8 +265,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   notifCardUnread: {
-    borderColor: '#F59E0B40',
-    backgroundColor: '#FFFFFF',
+    borderColor: '#F59E0B66',
   },
   iconChip: {
     width: 46,

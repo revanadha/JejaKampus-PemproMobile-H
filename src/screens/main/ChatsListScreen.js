@@ -1,13 +1,14 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity,
-  ActivityIndicator, TextInput, Animated,
+  ActivityIndicator, TextInput, Animated, Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -15,8 +16,7 @@ import 'dayjs/locale/id';
 dayjs.extend(relativeTime);
 dayjs.locale('id');
 
-// ─── Avatar Component ────────────────────────────────────────────────────────
-function Avatar({ initial, color, isOnline, size = 48 }) {
+const Avatar = React.memo(function Avatar({ initial, color, isOnline, size = 48, borderColor }) {
   return (
     <View style={{ width: size, height: size }}>
       <LinearGradient
@@ -25,13 +25,12 @@ function Avatar({ initial, color, isOnline, size = 48 }) {
       >
         <Text style={[styles.avatarText, { fontSize: size * 0.35 }]}>{initial}</Text>
       </LinearGradient>
-      {isOnline && <View style={styles.onlineDot} />}
+      {isOnline && <View style={[styles.onlineDot, { borderColor }]} />}
     </View>
   );
-}
+});
 
-// ─── Chat Item Component ─────────────────────────────────────────────────────
-function ChatItem({ item, onPress }) {
+const ChatItem = React.memo(function ChatItem({ item, onPress, colors }) {
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => Animated.spring(scale, { toValue: 0.97, useNativeDriver: true }).start();
@@ -54,29 +53,30 @@ function ChatItem({ item, onPress }) {
           initial={item.otherUserInitial}
           color={item.avatarColor}
           isOnline={item.isOnline}
+          borderColor={colors.background}
         />
 
         <View style={styles.chatInfo}>
           <View style={styles.chatTop}>
-            <Text style={[styles.chatName, item.unreadCount > 0 && styles.chatNameBold]}>
+            <Text style={[styles.chatName, { color: colors.textPrimary }, item.unreadCount > 0 && styles.chatNameBold]}>
               {item.otherUserName}
             </Text>
-            <Text style={styles.chatTime}>{lastTime}</Text>
+            <Text style={[styles.chatTime, { color: colors.textMuted }]}>{lastTime}</Text>
           </View>
 
           <View style={styles.chatTagRow}>
             <View style={[
               styles.typeTag,
-              { backgroundColor: item.type === 'found' ? COLORS.found + '20' : COLORS.lost + '20' },
+              { backgroundColor: item.type === 'found' ? colors.found + '20' : colors.lost + '20' },
             ]}>
               <Ionicons
                 name={item.type === 'found' ? 'search-circle' : 'alert-circle'}
                 size={10}
-                color={item.type === 'found' ? COLORS.found : COLORS.lost}
+                color={item.type === 'found' ? colors.found : colors.lost}
               />
               <Text style={[
                 styles.typeTagText,
-                { color: item.type === 'found' ? COLORS.found : COLORS.lost },
+                { color: item.type === 'found' ? colors.found : colors.lost },
               ]}>
                 {item.reportTitle}
               </Text>
@@ -84,7 +84,7 @@ function ChatItem({ item, onPress }) {
           </View>
 
           <Text
-            style={[styles.lastMessage, item.unreadCount > 0 && styles.lastMessageBold]}
+            style={[styles.lastMessage, { color: colors.textSecondary }, item.unreadCount > 0 && [styles.lastMessageBold, { color: colors.textPrimary }]]}
             numberOfLines={1}
           >
             {item.lastMessage}
@@ -99,43 +99,49 @@ function ChatItem({ item, onPress }) {
             <Text style={styles.badgeText}>{item.unreadCount}</Text>
           </LinearGradient>
         ) : (
-          <Ionicons name="chevron-forward" size={14} color={COLORS.textMuted} />
+          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
         )}
       </TouchableOpacity>
     </Animated.View>
   );
-}
+});
 
-// ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function ChatsListScreen({ navigation }) {
   const { user } = useAuth();
+  const { colors } = useAppState();
   const insets = useSafeAreaInsets();
   const [chats, setChats] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
-  const fetchChats = async () => {
-    if (!user) {
+  const fetchChats = useCallback(async () => {
+    if (!user?.id) {
       setChats([]);
       setLoading(false);
       return;
     }
-    
-    // In PostgreSQL/Supabase we can query array contains with contains
+
     const { data, error } = await supabase
       .from('chats')
       .select('*')
       .contains('participants', [user.id])
       .order('last_message_time', { ascending: false });
-      
+
     if (!error && data) {
       const mappedChats = data.map(d => {
-        const otherUserId = d.participants?.find(p => p !== user.id);
+        const otherUserId = d.participants?.find(p => p !== user.id) || null;
         const otherUserName = d.participant_names?.[otherUserId] || 'Pengguna';
-        const initial = otherUserName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
-        
+        const initial = otherUserName
+          .split(' ')
+          .filter(Boolean)
+          .map(n => n[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2) || '?';
+
         return {
           id: d.id,
+          otherUserId,
           otherUserName,
           otherUserInitial: initial,
           avatarColor: COLORS.primary,
@@ -144,101 +150,124 @@ export default function ChatsListScreen({ navigation }) {
           lastMessageTime: d.last_message_time ? new Date(d.last_message_time) : new Date(d.created_at),
           unreadCount: 0,
           isOnline: false,
-          type: 'found', // Or fetch from related report if needed
+          type: d.report_type || 'found',
         };
       });
       setChats(mappedChats);
     }
     setLoading(false);
-  };
+  }, [user?.id]);
 
   useEffect(() => {
     fetchChats();
-    
-    if (user) {
-      const channel = supabase.channel('public:chats')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, () => {
-           fetchChats();
-        })
-        .subscribe();
-        
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    }
-  }, [user]);
 
-  const filtered = chats.filter(c =>
-    c.otherUserName.toLowerCase().includes(search.toLowerCase()) ||
-    c.reportTitle.toLowerCase().includes(search.toLowerCase())
+    if (!user?.id) return undefined;
+
+    const channel = supabase.channel(`public:chats:${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chats' }, (payload) => {
+        const row = payload?.new || payload?.old;
+        if (!row?.participants || row.participants.includes(user.id)) {
+          fetchChats();
+        }
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id, fetchChats]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return chats;
+    return chats.filter(c =>
+      c.otherUserName.toLowerCase().includes(q) ||
+      c.reportTitle.toLowerCase().includes(q)
+    );
+  }, [chats, search]);
+
+  const totalUnread = useMemo(
+    () => chats.reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+    [chats]
   );
 
-  const totalUnread = chats.reduce((sum, c) => sum + (c.unreadCount || 0), 0);
+  const renderChatItem = useCallback(
+    ({ item }) => (
+      <ChatItem
+        item={item}
+        colors={colors}
+        onPress={() => navigation.navigate('Chat', {
+          chatId: item.id,
+          reportTitle: item.reportTitle,
+          otherUserId: item.otherUserId,
+          otherUserName: item.otherUserName,
+        })}
+      />
+    ),
+    [navigation, colors]
+  );
+
+  const renderSeparator = useCallback(
+    () => <View style={[styles.separator, { backgroundColor: colors.border }]} />,
+    [colors.border]
+  );
 
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <LinearGradient
+        colors={[colors.headerBackground, colors.background]}
+        style={[styles.header, { paddingTop: Math.max(insets.top + 10, 44) }]}
+      >
         <View style={styles.headerTop}>
           <View>
-            <Text style={styles.title}>Pesan</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>Pesan</Text>
+            <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
               {totalUnread > 0 ? `${totalUnread} pesan belum dibaca` : 'Semua pesan terbaca'}
             </Text>
           </View>
-          <TouchableOpacity style={styles.headerBtn}>
-            <Ionicons name="create-outline" size={22} color={COLORS.primary} />
-          </TouchableOpacity>
         </View>
 
-        {/* Search Bar */}
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={18} color={COLORS.textMuted} />
+        <View style={[styles.searchBar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
           <TextInput
-            style={styles.searchInput}
+            style={[styles.searchInput, { color: colors.textPrimary }]}
             placeholder="Cari percakapan..."
-            placeholderTextColor={COLORS.textMuted}
+            placeholderTextColor={colors.textMuted}
             value={search}
             onChangeText={setSearch}
           />
           {search.length > 0 && (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Ionicons name="close-circle" size={18} color={COLORS.textMuted} />
+            <TouchableOpacity onPress={() => setSearch('')} style={styles.clearBtn} accessibilityRole="button" accessibilityLabel="Hapus pencarian">
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </TouchableOpacity>
           )}
         </View>
       </LinearGradient>
 
       {loading ? (
-        <View style={styles.center}><ActivityIndicator color={COLORS.primary} size="large" /></View>
+        <View style={styles.center}><ActivityIndicator color={colors.primary} size="large" /></View>
       ) : (
         <FlatList
           data={filtered}
           keyExtractor={item => item.id}
-          renderItem={({ item }) => (
-            <ChatItem
-              item={item}
-              onPress={() => navigation.navigate('Chat', {
-                chatId: item.id,
-                reportTitle: item.reportTitle,
-                otherUserId: item.id, // the other user's id isn't saved directly in the mapping but it works for now
-                otherUserName: item.otherUserName,
-              })}
-            />
-          )}
+          renderItem={renderChatItem}
           contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}
           showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          ItemSeparatorComponent={renderSeparator}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
           ListEmptyComponent={
             <View style={styles.empty}>
               <LinearGradient
                 colors={[COLORS.primary + '20', COLORS.primaryDark + '10']}
                 style={styles.emptyIcon}
               >
-                <Ionicons name="chatbubbles-outline" size={44} color={COLORS.primary} />
+                <Ionicons name="chatbubbles-outline" size={44} color={colors.primary} />
               </LinearGradient>
-              <Text style={styles.emptyTitle}>Belum ada percakapan</Text>
-              <Text style={styles.emptySubtitle}>
+              <Text style={[styles.emptyTitle, { color: colors.textSecondary }]}>Belum ada percakapan</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textMuted }]}>
                 Percakapan muncul saat ada yang mengklaim atau merespons laporanmu
               </Text>
             </View>
@@ -249,13 +278,10 @@ export default function ChatsListScreen({ navigation }) {
   );
 }
 
-// ─── Styles ─────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
-
   header: {
     paddingHorizontal: SPACING.base,
-    paddingTop: 55,
     paddingBottom: SPACING.base,
   },
   headerTop: {
@@ -275,14 +301,6 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginTop: 2,
   },
-  headerBtn: {
-    width: 40, height: 40,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceElevated,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: COLORS.border,
-  },
-
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -300,10 +318,14 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     fontSize: TYPOGRAPHY.sizes.base,
   },
-
+  clearBtn: {
+    minWidth: 32,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   separator: { height: 1, backgroundColor: COLORS.border, marginLeft: 76 },
-
   chatItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -314,7 +336,6 @@ const styles = StyleSheet.create({
   chatItemUnread: {
     backgroundColor: COLORS.primary + '08',
   },
-
   avatar: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -332,7 +353,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: COLORS.background,
   },
-
   chatInfo: { flex: 1 },
   chatTop: {
     flexDirection: 'row',
@@ -352,7 +372,6 @@ const styles = StyleSheet.create({
     fontSize: TYPOGRAPHY.sizes.xs,
     color: COLORS.textMuted,
   },
-
   chatTagRow: { marginBottom: 3 },
   typeTag: {
     flexDirection: 'row',
@@ -368,7 +387,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     maxWidth: 200,
   },
-
   lastMessage: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
     fontSize: TYPOGRAPHY.sizes.sm,
@@ -378,7 +396,6 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     color: COLORS.textPrimary,
   },
-
   badge: {
     minWidth: 22, height: 22,
     borderRadius: 11,
@@ -390,7 +407,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: 'white',
   },
-
   empty: {
     alignItems: 'center',
     paddingTop: 80,

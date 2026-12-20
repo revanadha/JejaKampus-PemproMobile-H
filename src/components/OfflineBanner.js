@@ -7,15 +7,23 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Animated, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNetwork } from '../context/NetworkContext';
 import { COLORS, TYPOGRAPHY, SPACING } from '../constants/theme';
 
 const OfflineBanner = () => {
   const { isOnline, isChecking, checkNow } = useNetwork();
+  const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(-80)).current;
   const wasOffline = useRef(false);
+  const hideTimerRef = useRef(null);
 
   useEffect(() => {
+    if (hideTimerRef.current) {
+      clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+
     if (!isOnline) {
       wasOffline.current = true;
       Animated.spring(translateY, {
@@ -26,19 +34,32 @@ const OfflineBanner = () => {
       }).start();
     } else if (wasOffline.current) {
       // Kembali online: sembunyikan banner setelah jeda singkat
-      setTimeout(() => {
+      hideTimerRef.current = setTimeout(() => {
         Animated.timing(translateY, {
           toValue: -80,
           duration: 350,
           useNativeDriver: true,
         }).start();
         wasOffline.current = false;
+        hideTimerRef.current = null;
       }, 1500);
     }
-  }, [isOnline]);
+
+    return () => {
+      if (hideTimerRef.current) {
+        clearTimeout(hideTimerRef.current);
+        hideTimerRef.current = null;
+      }
+    };
+  }, [isOnline, translateY]);
 
   return (
-    <Animated.View style={[styles.banner, { transform: [{ translateY }] }]}>
+    <Animated.View
+      style={[
+        styles.banner,
+        { paddingTop: Math.max(insets.top + 8, 36), transform: [{ translateY }] },
+      ]}
+    >
       {isOnline ? (
         // Kembali online
         <View style={styles.onlineContent}>
@@ -74,10 +95,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 9999,
-    backgroundColor: COLORS.surfaceCard,
+    backgroundColor: '#18181B',
     borderBottomWidth: 1,
     borderBottomColor: '#FFD60A40',
-    paddingTop: 44, // Safe area top
     paddingBottom: SPACING.sm,
     paddingHorizontal: SPACING.base,
   },

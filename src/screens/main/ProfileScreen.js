@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  Alert, ActivityIndicator, Animated,
+  Alert, ActivityIndicator, Animated, Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { useNetwork } from '../../context/NetworkContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 import { getMyReports, deleteReport } from '../../services/reportService';
@@ -21,24 +22,26 @@ const ROLE_LABELS = {
 
 // ─── Stat Card ───────────────────────────────────────────────────────────────
 function StatCard({ value, label, color, icon }) {
+  const { colors } = useAppState();
   return (
-    <View style={[styles.statCard, { borderColor: color + '40' }]} >
+    <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: color + '40' }]} >
       <LinearGradient colors={[color + '25', color + '08']} style={styles.statIconWrap}>
         <Ionicons name={icon} size={18} color={color} />
       </LinearGradient>
       <Text style={[styles.statValue, { color }]}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{label}</Text>
     </View>
   );
 }
 
 // ─── Menu Item ────────────────────────────────────────────────────────────────
 function MenuItem({ icon, iconColor, bgColor, label, subtitle, onPress, last, badge, danger }) {
+  const { colors } = useAppState();
   const scale = React.useRef(new Animated.Value(1)).current;
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
       <TouchableOpacity
-        style={[styles.menuItem, !last && styles.menuItemBorder]}
+        style={[styles.menuItem, !last && [styles.menuItemBorder, { borderBottomColor: colors.border }]]}
         onPress={onPress}
         onPressIn={() => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start()}
         onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()}
@@ -48,8 +51,8 @@ function MenuItem({ icon, iconColor, bgColor, label, subtitle, onPress, last, ba
           <Ionicons name={icon} size={18} color={iconColor} />
         </View>
         <View style={styles.menuItemInfo}>
-          <Text style={[styles.menuItemText, danger && { color: COLORS.lost }]}>{label}</Text>
-          {subtitle && <Text style={styles.menuItemSub}>{subtitle}</Text>}
+          <Text style={[styles.menuItemText, { color: colors.textPrimary }, danger && { color: colors.lost }]}>{label}</Text>
+          {subtitle && <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>{subtitle}</Text>}
         </View>
         <View style={styles.menuItemRight}>
           {badge && (
@@ -57,7 +60,7 @@ function MenuItem({ icon, iconColor, bgColor, label, subtitle, onPress, last, ba
               <Text style={styles.menuBadgeText}>{badge}</Text>
             </LinearGradient>
           )}
-          <Ionicons name="chevron-forward" size={15} color={COLORS.textMuted} />
+          <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
         </View>
       </TouchableOpacity>
     </Animated.View>
@@ -66,17 +69,18 @@ function MenuItem({ icon, iconColor, bgColor, label, subtitle, onPress, last, ba
 
 // ─── Report Card ─────────────────────────────────────────────────────────────
 function ReportCard({ report, onPress }) {
+  const { colors } = useAppState();
   const isLost = report.type === 'lost';
   const isResolved = report.status === 'resolved';
-  const statusColor = isResolved ? COLORS.found : report.status === 'claimed' ? COLORS.accent : COLORS.pending;
+  const statusColor = isResolved ? colors.found : report.status === 'claimed' ? colors.accent : colors.pending;
   const statusLabel = isResolved ? 'Selesai' : report.status === 'claimed' ? 'Diklaim' : 'Aktif';
 
   return (
-    <TouchableOpacity style={styles.reportCard} onPress={onPress} activeOpacity={0.8}>
-      <View style={[styles.reportTypeDot, { backgroundColor: isLost ? COLORS.lost : COLORS.found }]} />
+    <TouchableOpacity style={[styles.reportCard, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={onPress} activeOpacity={0.8}>
+      <View style={[styles.reportTypeDot, { backgroundColor: isLost ? colors.lost : colors.found }]} />
       <View style={styles.reportInfo}>
-        <Text style={styles.reportTitle} numberOfLines={1}>{report.title}</Text>
-        <Text style={styles.reportMeta} numberOfLines={1}>
+        <Text style={[styles.reportTitle, { color: colors.textPrimary }]} numberOfLines={1}>{report.title}</Text>
+        <Text style={[styles.reportMeta, { color: colors.textSecondary }]} numberOfLines={1}>
           <Ionicons name="location-outline" size={11} /> {report.locationName || 'UMM'}
           {'  ·  '}
           {isLost ? '📦 Hilang' : '🔍 Ditemukan'}
@@ -92,6 +96,7 @@ function ReportCard({ report, onPress }) {
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 export default function ProfileScreen({ navigation }) {
   const { user, userProfile, logout } = useAuth();
+  const { colors } = useAppState();
   const { isOnline } = useNetwork();
   const insets = useSafeAreaInsets();
   const [myReports, setMyReports] = useState([]);
@@ -174,17 +179,29 @@ export default function ProfileScreen({ navigation }) {
     : 'UMM';
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
 
         {/* ── Profile Header ─────────────────────────────── */}
-        <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.profileHeader}>
+        <LinearGradient
+          colors={[colors.headerBackground, colors.background]}
+          style={[styles.profileHeader, { paddingTop: Math.max(insets.top + 12, 44) }]}
+        >
           {/* Edit button */}
           <TouchableOpacity
-            style={styles.editHeaderBtn}
+            style={[
+              styles.editHeaderBtn,
+              {
+                top: Math.max(insets.top + 12, 44),
+                backgroundColor: colors.surfaceElevated,
+                borderColor: colors.border,
+              },
+            ]}
             onPress={() => navigation.navigate('EditProfile')}
+            accessibilityRole="button"
+            accessibilityLabel="Edit Profil"
           >
-            <Ionicons name="create-outline" size={20} color={COLORS.primary} />
+            <Ionicons name="create-outline" size={20} color={colors.primary} />
           </TouchableOpacity>
 
           {/* Avatar */}
@@ -193,37 +210,47 @@ export default function ProfileScreen({ navigation }) {
             onPress={() => navigation.navigate('EditProfile')}
             activeOpacity={0.85}
           >
-            <LinearGradient
-              colors={[COLORS.gradientStart, COLORS.gradientEnd]}
-              style={styles.avatarBg}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            >
-              <Text style={styles.avatarInitial}>{initial}</Text>
-            </LinearGradient>
-            <View style={styles.avatarCameraBtn}>
+            {userProfile?.photo_url ? (
+              <Image source={{ uri: userProfile.photo_url }} style={[styles.avatarBg, { borderColor: colors.background }]} />
+            ) : (
+              <LinearGradient
+                colors={[COLORS.gradientStart, COLORS.gradientEnd]}
+                style={[styles.avatarBg, { borderColor: colors.background }]}
+                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+              >
+                <Text style={styles.avatarInitial}>{initial}</Text>
+              </LinearGradient>
+            )}
+            <View style={[styles.avatarCameraBtn, { borderColor: colors.background }]}>
               <Ionicons name="camera" size={12} color="white" />
             </View>
           </TouchableOpacity>
 
-          <Text style={styles.userName}>{userProfile?.display_name || 'Pengguna'}</Text>
-          <Text style={styles.userEmail}>{user?.email}</Text>
+          <Text style={[styles.userName, { color: colors.textPrimary }]}>{userProfile?.display_name || 'Pengguna'}</Text>
+          <Text style={[styles.userEmail, { color: colors.textSecondary }]}>{user?.email}</Text>
 
           <View style={styles.badgeRow}>
-            <View style={styles.roleBadge}>
-              <Ionicons name="school-outline" size={13} color={COLORS.accent} />
-              <Text style={styles.roleText}>
+            <View style={[styles.roleBadge, { backgroundColor: colors.accent + '20', borderColor: colors.accent + '40' }]}>
+              <Ionicons name="school-outline" size={13} color={colors.accent} />
+              <Text style={[styles.roleText, { color: colors.accent }]}>
                 {ROLE_LABELS[userProfile?.role] || 'Mahasiswa'} · UMM
               </Text>
             </View>
-            {userProfile?.nim && (
-              <View style={styles.nimBadge}>
-                <Ionicons name="card-outline" size={13} color={COLORS.textMuted} />
-                <Text style={styles.nimText}>{userProfile.nim}</Text>
+            {userProfile?.nim ? (
+              <View style={[styles.nimBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+                <Ionicons name="card-outline" size={13} color={colors.textMuted} />
+                <Text style={[styles.nimText, { color: colors.textSecondary }]}>{userProfile.nim}</Text>
               </View>
-            )}
+            ) : null}
+            {userProfile?.prodi ? (
+              <View style={[styles.nimBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+                <Ionicons name="book-outline" size={13} color={colors.textMuted} />
+                <Text style={[styles.nimText, { color: colors.textSecondary }]}>{userProfile.prodi}</Text>
+              </View>
+            ) : null}
           </View>
 
-          <Text style={styles.joinDate}>Bergabung {joinDate}</Text>
+          <Text style={[styles.joinDate, { color: colors.textMuted }]}>Bergabung {joinDate}</Text>
         </LinearGradient>
 
         {/* ── Stats ──────────────────────────────────────── */}
@@ -236,7 +263,7 @@ export default function ProfileScreen({ navigation }) {
         {/* ── Laporan Saya ────────────────────────────────── */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Laporan Saya</Text>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Laporan Saya</Text>
             <TouchableOpacity onPress={() => navigation.navigate('Home')}>
               <Text style={styles.sectionLink}>Lihat Semua →</Text>
             </TouchableOpacity>
@@ -296,8 +323,8 @@ export default function ProfileScreen({ navigation }) {
 
         {/* ── Pengaturan Akun ─────────────────────────────── */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Pengaturan Akun</Text>
-          <View style={styles.menuCard}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Pengaturan Akun</Text>
+          <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <MenuItem
               icon="settings-outline" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
               label="Pengaturan (Settings)"
@@ -329,8 +356,8 @@ export default function ProfileScreen({ navigation }) {
 
         {/* ── Informasi & Dukungan ─────────────────────────── */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Informasi & Dukungan</Text>
-          <View style={styles.menuCard}>
+          <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Informasi & Dukungan</Text>
+          <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <MenuItem
               icon="help-circle-outline" iconColor="#BF5AF2" bgColor="#BF5AF220"
               label="Bantuan & FAQ"
@@ -338,7 +365,7 @@ export default function ProfileScreen({ navigation }) {
               onPress={() => navigation.navigate('HelpFaq')}
             />
             <MenuItem
-              icon="information-circle-outline" iconColor={COLORS.accent} bgColor={COLORS.accent + '20'}
+              icon="information-circle-outline" iconColor={colors.accent} bgColor={colors.accent + '20'}
               label="Tentang JejaKampus"
               subtitle="Versi aplikasi dan tim pengembang"
               onPress={() => navigation.navigate('About')}
@@ -349,7 +376,7 @@ export default function ProfileScreen({ navigation }) {
 
         {/* ── Keluar ──────────────────────────────────────── */}
         <View style={styles.section}>
-          <View style={styles.menuCard}>
+          <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <MenuItem
               icon="log-out-outline" iconColor={COLORS.lost} bgColor={COLORS.lost + '15'}
               label="Keluar"

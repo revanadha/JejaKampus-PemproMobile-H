@@ -12,7 +12,15 @@ jest.mock('react', () => ({
   createContext: jest.fn(() => ({})),
   useContext: jest.fn(),
   useEffect: jest.fn(),
+  useMemo: jest.fn((fn) => fn()),
+  useCallback: jest.fn((fn) => fn),
   useState: jest.fn((init) => [init, jest.fn()]),
+}));
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn().mockResolvedValue(null),
+  setItem: jest.fn().mockResolvedValue(),
+  removeItem: jest.fn().mockResolvedValue(),
 }));
 
 jest.mock('../src/config/supabase', () => ({

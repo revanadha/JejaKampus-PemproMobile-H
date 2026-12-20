@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity, Image,
-  ActivityIndicator, RefreshControl,
+  ActivityIndicator, RefreshControl, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import relativeTime from 'dayjs/plugin/relativeTime';
 import 'dayjs/locale/id';
 import { getReports } from '../../services/reportService';
 import { useNetwork } from '../../context/NetworkContext';
+import { useAppState } from '../../context/AppStateContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
 dayjs.extend(relativeTime);
@@ -17,6 +18,7 @@ dayjs.locale('id');
 
 export default function FoundPhotosScreen({ navigation }) {
   const { isOnline } = useNetwork();
+  const { colors } = useAppState();
   const insets = useSafeAreaInsets();
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -49,64 +51,67 @@ export default function FoundPhotosScreen({ navigation }) {
     fetchPhotos();
   }, [fetchPhotos]);
 
-  const onRefresh = () => {
+  const onRefresh = useCallback(() => {
     setRefreshing(true);
     fetchPhotos();
-  };
+  }, [fetchPhotos]);
 
-  const renderPhoto = ({ item }) => (
-    <TouchableOpacity
-      style={styles.card}
-      onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel={`Buka laporan ${item.title}`}
-    >
-      <Image source={{ uri: item.images[0] }} style={styles.image} resizeMode="cover" />
-      {item.photoCount > 1 && (
-        <View style={styles.countBadge}>
-          <Ionicons name="images-outline" size={12} color="white" />
-          <Text style={styles.countText}>{item.photoCount}</Text>
-        </View>
-      )}
-      <View style={styles.cardInfo}>
-        <Text style={styles.cardTitle} numberOfLines={1}>{item.title}</Text>
-        <View style={styles.locationRow}>
-          <Ionicons name="location-outline" size={12} color={COLORS.textMuted} />
-          <Text style={styles.locationText} numberOfLines={1}>
-            {item.locationName || 'Lokasi tidak diketahui'}
+  const renderPhoto = useCallback(
+    ({ item }) => (
+      <TouchableOpacity
+        style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel={`Buka laporan ${item.title}`}
+      >
+        <Image source={{ uri: item.images[0] }} style={[styles.image, { backgroundColor: colors.surfaceElevated }]} resizeMode="cover" />
+        {item.photoCount > 1 && (
+          <View style={styles.countBadge}>
+            <Ionicons name="images-outline" size={12} color="white" />
+            <Text style={styles.countText}>{item.photoCount}</Text>
+          </View>
+        )}
+        <View style={styles.cardInfo}>
+          <Text style={[styles.cardTitle, { color: colors.textPrimary }]} numberOfLines={1}>{item.title}</Text>
+          <View style={styles.locationRow}>
+            <Ionicons name="location-outline" size={12} color={colors.textMuted} />
+            <Text style={[styles.locationText, { color: colors.textMuted }]} numberOfLines={1}>
+              {item.locationName || 'Lokasi tidak diketahui'}
+            </Text>
+          </View>
+          <Text style={[styles.timeText, { color: colors.textMuted }]}>
+            {item.createdAt ? dayjs(item.createdAt).fromNow() : ''}
           </Text>
         </View>
-        <Text style={styles.timeText}>
-          {item.createdAt ? dayjs(item.createdAt).fromNow() : ''}
-        </Text>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+    ),
+    [colors, navigation]
   );
 
   if (loading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Memuat foto temuan...</Text>
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+        <Text style={[styles.loadingText, { color: colors.textSecondary }]}>Memuat foto temuan...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 10, 44) }]}>
         <TouchableOpacity
-          style={styles.backBtn}
+          style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
           accessibilityLabel="Kembali"
         >
-          <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerText}>
-          <Text style={styles.title}>Foto Temuan</Text>
-          <Text style={styles.subtitle}>{photos.length} foto dari laporan temuan</Text>
+          <Text style={[styles.title, { color: colors.textPrimary }]}>Foto Temuan</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{photos.length} foto dari laporan temuan</Text>
         </View>
         <TouchableOpacity
           style={styles.addBtn}
@@ -114,7 +119,7 @@ export default function FoundPhotosScreen({ navigation }) {
           accessibilityRole="button"
           accessibilityLabel="Buat laporan temuan"
         >
-          <Ionicons name="add" size={22} color={COLORS.textPrimary} />
+          <Ionicons name="add" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -124,10 +129,14 @@ export default function FoundPhotosScreen({ navigation }) {
         renderItem={renderPhoto}
         numColumns={2}
         columnWrapperStyle={styles.gridRow}
-          contentContainerStyle={[styles.gridContent, { paddingBottom: 120 + insets.bottom }]}
+        contentContainerStyle={[styles.gridContent, { paddingBottom: 120 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
         }
         ListEmptyComponent={
           error ? (

@@ -1,7 +1,7 @@
 // Design System & Theme Constants
 // Reference: Clean Modern Neo-Utility Style (Soft Light, Warm Gold & Charcoal)
 
-export const COLORS = {
+export const LIGHT_COLORS = {
   // Primary Palette (Warm Amber / Gold as featured in reference UI)
   primary: '#F59E0B',
   primaryDark: '#D97706',
@@ -50,6 +50,40 @@ export const COLORS = {
   categoryDompet: '#10B981',
   categoryLainnya: '#6B7280',
 };
+
+export const DARK_COLORS = {
+  ...LIGHT_COLORS,
+  primary: '#F59E0B',
+  primaryDark: '#D97706',
+  primaryLight: '#3B2D10',
+
+  accent: '#F59E0B',
+  accentDark: '#D97706',
+  accentLight: '#27272A',
+
+  lost: '#F87171',
+  lostLight: '#3B1818',
+  lostDark: '#EF4444',
+  found: '#34D399',
+  foundLight: '#10352A',
+  foundDark: '#10B981',
+
+  background: '#0F1115',
+  headerBackground: '#14171F',
+  surface: '#181B22',
+  surfaceElevated: '#232732',
+  surfaceCard: '#181B22',
+
+  textPrimary: '#F9FAFB',
+  textSecondary: '#A1A1AA',
+  textMuted: '#71717A',
+  textInverse: '#111827',
+
+  border: '#2B303D',
+  borderLight: '#222631',
+};
+
+export const COLORS = LIGHT_COLORS;
 
 export const TYPOGRAPHY = {
   fontFamily: {

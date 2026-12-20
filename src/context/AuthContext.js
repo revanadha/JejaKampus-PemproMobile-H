@@ -1,5 +1,12 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { supabase, USE_MOCK } from '../config/supabase';
+import {
+  clearDemoSession,
+  loadCachedProfile,
+  loadDemoSession,
+  saveCachedProfile,
+  saveDemoSession,
+} from '../utils/appPreferences';
 
 const AuthContext = createContext({});
 export const useAuth = () => useContext(AuthContext);
@@ -75,30 +82,45 @@ export const AuthProvider = ({ children }) => {
     }
 
     // Cek session saat awal load
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       const currentUser = session?.user || null;
-      setUser(currentUser);
       if (currentUser) {
-        fetchUserProfile(currentUser.id).then(profile => {
-          setUserProfile(profile);
-          setLoading(false);
-        });
-      } else {
-        setLoading(false);
-      }
-    });
-
-    // Dengarkan perubahan state autentikasi
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      const currentUser = session?.user || null;
-      setUser(currentUser);
-      if (currentUser) {
+        setUser(currentUser);
         const profile = await fetchUserProfile(currentUser.id);
         setUserProfile(profile);
+        setLoading(false);
+        return;
+      }
+
+      // Jika belum ada session Supabase, pulihkan session demo jika sebelumnya pernah login demo
+      const demo = await loadDemoSession();
+      if (demo?.user?.id) {
+        const cached = await loadCachedProfile(demo.user.id);
+        setUser(demo.user);
+        setUserProfile(cached || demo.profile || null);
       } else {
+        setUser(null);
         setUserProfile(null);
       }
       setLoading(false);
+    });
+
+    // Dengarkan perubahan state autentikasi
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      const currentUser = session?.user || null;
+      if (currentUser) {
+        setUser(currentUser);
+        const profile = await fetchUserProfile(currentUser.id);
+        setUserProfile(profile);
+        setLoading(false);
+        return;
+      }
+
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setUserProfile(null);
+        setLoading(false);
+      }
     });
 
     return () => {
@@ -107,6 +129,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const fetchUserProfile = async (uid) => {
+    const cached = await loadCachedProfile(uid);
     try {
       const { data, error } = await supabase
         .from('users')
@@ -117,16 +140,16 @@ export const AuthProvider = ({ children }) => {
       if (error) {
         // PGRST116 = row not found, bukan error serius
         if (error.code !== 'PGRST116') console.error('Error fetching profile:', error);
-        return null;
+        return cached;
       }
-      return data;
+      return cached ? { ...data, ...cached, id: uid } : data;
     } catch (e) {
       if (isNetworkError(e)) {
-        console.warn('[AuthContext] Offline saat fetch profil, skip.');
+        console.warn('[AuthContext] Offline saat fetch profil, pakai cache lokal.');
       } else {
         console.error('Error fetching profile:', e);
       }
-      return null;
+      return cached;
     }
   };
 
@@ -215,10 +238,12 @@ export const AuthProvider = ({ children }) => {
     throw new Error('Google Login belum dikonfigurasi.');
   };
 
-  const loginAsDemo = (demoEmail = 'demo@umm.ac.id') => {
+  const loginAsDemo = async (demoEmail = 'demo@umm.ac.id') => {
     const cleanEmail = demoEmail.trim().toLowerCase();
-    const mockUser = { id: 'demo_' + Date.now(), email: cleanEmail };
-    const profileData = {
+    const demoId = `demo_${cleanEmail}`;
+    const mockUser = { id: demoId, email: cleanEmail };
+    const cached = await loadCachedProfile(demoId);
+    const profileData = cached || {
       id: mockUser.id,
       email: cleanEmail,
       display_name: cleanEmail.split('@')[0],
@@ -227,7 +252,62 @@ export const AuthProvider = ({ children }) => {
     };
     setUser(mockUser);
     setUserProfile(profileData);
+    await saveDemoSession({ user: mockUser, profile: profileData });
+    await saveCachedProfile(demoId, profileData);
     return { data: { user: mockUser, session: { access_token: 'demo-token' } } };
+  };
+
+  const updateProfile = async (updates = {}) => {
+    if (!user?.id) {
+      return { data: null, error: new Error('Pengguna belum masuk.') };
+    }
+
+    const displayName = (
+      updates.display_name ??
+      updates.displayName ??
+      userProfile?.display_name ??
+      ''
+    ).trim();
+
+    const nextProfile = {
+      ...(userProfile || {}),
+      id: user.id,
+      email: user.email || userProfile?.email || '',
+      role: updates.role ?? userProfile?.role ?? 'mahasiswa',
+      display_name: displayName || userProfile?.display_name || 'Pengguna',
+      nim: updates.nim !== undefined ? updates.nim : userProfile?.nim || '',
+      prodi: updates.prodi !== undefined ? updates.prodi : userProfile?.prodi || '',
+      bio: updates.bio !== undefined ? updates.bio : userProfile?.bio || '',
+      phone: updates.phone !== undefined ? updates.phone : userProfile?.phone || '',
+      photo_url:
+        updates.photo_url !== undefined
+          ? updates.photo_url
+          : updates.photoURL !== undefined
+            ? updates.photoURL
+            : userProfile?.photo_url || null,
+      updated_at: new Date().toISOString(),
+    };
+
+    // Update global state segera agar Home, Profile, dan Settings sinkron
+    setUserProfile(nextProfile);
+    await saveCachedProfile(user.id, nextProfile);
+
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id);
+    if (!USE_MOCK && isUuid) {
+      try {
+        const remotePayload = {
+          display_name: nextProfile.display_name,
+        };
+        if (nextProfile.photo_url !== undefined) {
+          remotePayload.photo_url = nextProfile.photo_url;
+        }
+        await supabase.from('users').update(remotePayload).eq('id', user.id);
+      } catch (e) {
+        console.warn('[AuthContext] Gagal sinkron profil ke Supabase, tersimpan di lokal:', e?.message);
+      }
+    }
+
+    return { data: nextProfile, error: null };
   };
 
   const logout = async () => {
@@ -235,6 +315,8 @@ export const AuthProvider = ({ children }) => {
       const { unregisterPushTokenAsync } = await import('../services/pushNotificationService');
       await unregisterPushTokenAsync();
     } catch {}
+
+    await clearDemoSession();
 
     if (USE_MOCK || user?.id?.startsWith('demo_') || user?.id === 'mock123') {
       setUser(null);
@@ -253,18 +335,22 @@ export const AuthProvider = ({ children }) => {
     return session?.access_token || null;
   };
 
-  const value = {
-    user,
-    userProfile,
-    loading,
-    register,
-    login,
-    loginAsDemo,
-    loginWithGoogle,
-    logout,
-    fetchUserProfile,
-    getAccessToken,
-  };
+  const value = useMemo(
+    () => ({
+      user,
+      userProfile,
+      loading,
+      register,
+      login,
+      loginAsDemo,
+      loginWithGoogle,
+      logout,
+      fetchUserProfile,
+      updateProfile,
+      getAccessToken,
+    }),
+    [user, userProfile, loading]
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

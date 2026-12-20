@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { useAuth } from '../context/AuthContext';
+import { useAppState } from '../context/AppStateContext';
 import { COLORS, TYPOGRAPHY } from '../constants/theme';
 import { navigationRef } from './navigationRef';
 
@@ -52,6 +53,7 @@ function HomeStack() {
 // Custom Tab Bar — Modern Floating Dock matching reference design
 function CustomTabBar({ state, descriptors, navigation }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useAppState();
   const tabs = [
     { name: 'Home', icon: 'home-outline', activeIcon: 'home', label: 'Home' },
     { name: 'Map', icon: 'compass-outline', activeIcon: 'compass', label: 'Explore' },
@@ -66,13 +68,13 @@ function CustomTabBar({ state, descriptors, navigation }) {
       left: 20 + insets.left,
       right: 20 + insets.right,
     }]}>
-      <View style={tabStyles.dock}>
+      <View style={[tabStyles.dock, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {tabs.map((tab) => {
           if (tab.isCenter) {
             return (
               <TouchableOpacity
                 key="center-fab"
-                style={tabStyles.centerBtn}
+                style={[tabStyles.centerBtn, { borderColor: colors.surface }]}
                 onPress={() => navigation.navigate('CreateReport')}
                 activeOpacity={0.85}
               >
@@ -94,12 +96,12 @@ function CustomTabBar({ state, descriptors, navigation }) {
               <Ionicons
                 name={isFocused ? tab.activeIcon : tab.icon}
                 size={22}
-                color={isFocused ? COLORS.primary : COLORS.textMuted}
+                color={isFocused ? colors.primary : colors.textMuted}
               />
               <Text
                 style={[
                   tabStyles.tabLabel,
-                  { color: isFocused ? COLORS.primary : COLORS.textMuted },
+                  { color: isFocused ? colors.primary : colors.textMuted },
                 ]}
               >
                 {tab.label}
@@ -141,15 +143,16 @@ function AuthStack() {
 // Root Navigator
 export default function AppNavigator() {
   const { user, loading } = useAuth();
+  const { colors } = useAppState();
 
   if (loading) {
     return (
-      <View style={styles.loading}>
-        <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={StyleSheet.absoluteFillObject} />
-        <View style={styles.loadingLogo}>
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+        <LinearGradient colors={[colors.headerBackground, colors.background]} style={StyleSheet.absoluteFillObject} />
+        <View style={[styles.loadingLogo, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
           <Text style={styles.loadingLogoText}>J</Text>
         </View>
-        <ActivityIndicator color={COLORS.primary} style={{ marginTop: 20 }} />
+        <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
       </View>
     );
   }

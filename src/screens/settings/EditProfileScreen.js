@@ -1,43 +1,57 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   TextInput, Alert, Image, Switch, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
 function Header({ title, onBack }) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useAppState();
   return (
-    <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.header}>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-        <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
+    <LinearGradient
+      colors={[colors.headerBackground, colors.background]}
+      style={[styles.header, { paddingTop: Math.max(insets.top + 10, 44) }]}
+    >
+      <TouchableOpacity
+        style={[styles.backBtn, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+        onPress={onBack}
+        accessibilityRole="button"
+        accessibilityLabel="Kembali"
+      >
+        <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
       </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={{ width: 40 }} />
+      <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{title}</Text>
+      <View style={{ width: 44 }} />
     </LinearGradient>
   );
 }
 
 function InputField({ label, value, onChangeText, placeholder, icon, keyboardType, multiline, editable = true }) {
   const [focused, setFocused] = useState(false);
+  const { colors } = useAppState();
   return (
     <View style={styles.inputGroup}>
-      <Text style={styles.inputLabel}>{label}</Text>
+      <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{label}</Text>
       <View style={[
         styles.inputWrapper,
+        { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
         focused && styles.inputWrapperFocused,
         !editable && styles.inputWrapperDisabled,
       ]}>
-        <Ionicons name={icon} size={18} color={focused ? COLORS.primary : COLORS.textMuted} style={styles.inputIcon} />
+        <Ionicons name={icon} size={18} color={focused ? colors.primary : colors.textMuted} style={styles.inputIcon} />
         <TextInput
-          style={[styles.input, multiline && { height: 90, textAlignVertical: 'top', paddingTop: 10 }]}
+          style={[styles.input, { color: colors.textPrimary }, multiline && { height: 90, textAlignVertical: 'top', paddingTop: 10 }]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={colors.textMuted}
           keyboardType={keyboardType || 'default'}
           multiline={multiline}
           editable={editable}
@@ -50,14 +64,29 @@ function InputField({ label, value, onChangeText, placeholder, icon, keyboardTyp
 }
 
 export default function EditProfileScreen({ navigation }) {
-  const { user, userProfile } = useAuth();
-  const [displayName, setDisplayName] = useState(userProfile?.displayName || '');
+  const { user, userProfile, updateProfile } = useAuth();
+  const { colors } = useAppState();
+  const [displayName, setDisplayName] = useState(
+    userProfile?.display_name || userProfile?.displayName || ''
+  );
   const [nim, setNim] = useState(userProfile?.nim || '');
   const [prodi, setProdi] = useState(userProfile?.prodi || '');
   const [bio, setBio] = useState(userProfile?.bio || '');
   const [phone, setPhone] = useState(userProfile?.phone || '');
-  const [photoURI, setPhotoURI] = useState(userProfile?.photoURL || null);
+  const [photoURI, setPhotoURI] = useState(
+    userProfile?.photo_url || userProfile?.photoURL || null
+  );
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!userProfile) return;
+    setDisplayName(userProfile.display_name || userProfile.displayName || '');
+    setNim(userProfile.nim || '');
+    setProdi(userProfile.prodi || '');
+    setBio(userProfile.bio || '');
+    setPhone(userProfile.phone || '');
+    setPhotoURI(userProfile.photo_url || userProfile.photoURL || null);
+  }, [userProfile?.id]);
 
   const pickImage = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -76,16 +105,25 @@ export default function EditProfileScreen({ navigation }) {
 
   const handleSave = async () => {
     if (!displayName.trim()) {
-      Alert.alert('Nama wajib diisi');
+      Alert.alert('Nama wajib diisi', 'Masukkan nama lengkap Anda terlebih dahulu.');
       return;
     }
     setSaving(true);
     try {
-      // TODO: update Firestore & Firebase Auth profile
-      await new Promise(r => setTimeout(r, 1000)); // simulasi
-      Alert.alert('✅ Berhasil', 'Profil berhasil diperbarui.', [
-        { text: 'OK', onPress: () => navigation.goBack() },
-      ]);
+      const { error } = await updateProfile({
+        display_name: displayName.trim(),
+        nim: nim.trim(),
+        prodi: prodi.trim(),
+        bio: bio.trim(),
+        phone: phone.trim(),
+        photo_url: photoURI,
+      });
+      if (error) throw error;
+      Alert.alert(
+        'Berhasil',
+        'Profil diperbarui dan langsung disinkronkan ke Home, Profile, dan Settings.',
+        [{ text: 'OK', onPress: () => navigation.goBack() }]
+      );
     } catch {
       Alert.alert('Gagal', 'Tidak dapat menyimpan perubahan. Coba lagi.');
     } finally {
@@ -93,11 +131,16 @@ export default function EditProfileScreen({ navigation }) {
     }
   };
 
-  const initial = (displayName[0] || userProfile?.displayName?.[0] || '?').toUpperCase();
+  const initial = (
+    displayName[0] ||
+    userProfile?.display_name?.[0] ||
+    userProfile?.displayName?.[0] ||
+    '?'
+  ).toUpperCase();
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
         <Header title="Edit Profil" onBack={() => navigation.goBack()} />
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 }}>
 
@@ -111,7 +154,7 @@ export default function EditProfileScreen({ navigation }) {
                   <Text style={styles.avatarInitial}>{initial}</Text>
                 </LinearGradient>
               )}
-              <View style={styles.avatarEditBadge}>
+              <View style={[styles.avatarEditBadge, { borderColor: colors.background }]}>
                 <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.avatarEditGradient}>
                   <Ionicons name="camera" size={14} color="white" />
                 </LinearGradient>
@@ -123,7 +166,7 @@ export default function EditProfileScreen({ navigation }) {
           {/* Form */}
           <View style={styles.formSection}>
             <Text style={styles.sectionLabel}>INFORMASI DASAR</Text>
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <InputField label="Nama Lengkap" value={displayName} onChangeText={setDisplayName}
                 placeholder="Masukkan nama lengkap" icon="person-outline" />
               <InputField label="Email" value={user?.email || ''} placeholder="email@umm.ac.id"
@@ -133,7 +176,7 @@ export default function EditProfileScreen({ navigation }) {
             </View>
 
             <Text style={styles.sectionLabel}>INFORMASI AKADEMIK</Text>
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <InputField label="NIM" value={nim} onChangeText={setNim}
                 placeholder="Nomor Induk Mahasiswa" icon="card-outline" keyboardType="numeric" />
               <InputField label="Program Studi" value={prodi} onChangeText={setProdi}
@@ -141,7 +184,7 @@ export default function EditProfileScreen({ navigation }) {
             </View>
 
             <Text style={styles.sectionLabel}>TENTANG SAYA</Text>
-            <View style={styles.card}>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <InputField label="Bio" value={bio} onChangeText={setBio}
                 placeholder="Ceritakan sedikit tentang dirimu..." icon="create-outline" multiline />
             </View>
@@ -149,7 +192,7 @@ export default function EditProfileScreen({ navigation }) {
         </ScrollView>
 
         {/* Save Button */}
-        <View style={styles.saveBtnWrap}>
+        <View style={[styles.saveBtnWrap, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
           <TouchableOpacity onPress={handleSave} disabled={saving} activeOpacity={0.85}>
             <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.saveBtn}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>

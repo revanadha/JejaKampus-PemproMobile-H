@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -231,15 +232,18 @@ export function NotificationProvider({ children }) {
     if (markError) refresh();
   }, [userId, refresh]);
 
-  const value = {
-    notifications,
-    unreadCount,
-    loading,
-    error,
-    refresh,
-    markRead,
-    markAllRead,
-  };
+  const value = useMemo(
+    () => ({
+      notifications,
+      unreadCount,
+      loading,
+      error,
+      refresh,
+      markRead,
+      markAllRead,
+    }),
+    [notifications, unreadCount, loading, error, refresh, markRead, markAllRead]
+  );
 
   return (
     <NotificationContext.Provider value={value}>

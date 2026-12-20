@@ -4,38 +4,51 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import useNotificationPrefs from '../../hooks/useNotificationPrefs';
 import { isExpoGo, presentLocalNotificationAsync } from '../../services/pushNotificationService';
 
 function Header({ title, onBack }) {
+  const insets = useSafeAreaInsets();
+  const { colors } = useAppState();
   return (
-    <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.header}>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-        <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
+    <LinearGradient
+      colors={[colors.headerBackground, colors.background]}
+      style={[styles.header, { paddingTop: Math.max(insets.top + 10, 44) }]}
+    >
+      <TouchableOpacity
+        style={[styles.backBtn, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}
+        onPress={onBack}
+        accessibilityRole="button"
+        accessibilityLabel="Kembali"
+      >
+        <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
       </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={{ width: 40 }} />
+      <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>{title}</Text>
+      <View style={{ width: 44 }} />
     </LinearGradient>
   );
 }
 
 function ToggleRow({ icon, iconColor, bgColor, label, desc, value, onToggle, last }) {
+  const { colors } = useAppState();
   return (
-    <View style={[styles.row, !last && styles.rowBorder]}>
+    <View style={[styles.row, !last && [styles.rowBorder, { borderBottomColor: colors.border }]]}>
       <View style={[styles.rowIcon, { backgroundColor: bgColor }]}>
         <Ionicons name={icon} size={18} color={iconColor} />
       </View>
       <View style={styles.rowContent}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        {desc && <Text style={styles.rowDesc}>{desc}</Text>}
+        <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{label}</Text>
+        {desc && <Text style={[styles.rowDesc, { color: colors.textMuted }]}>{desc}</Text>}
       </View>
       <Switch
         value={value}
         onValueChange={onToggle}
-        trackColor={{ false: COLORS.surfaceElevated, true: COLORS.primary + '80' }}
-        thumbColor={value ? COLORS.primary : COLORS.textMuted}
+        trackColor={{ false: colors.surfaceElevated, true: COLORS.primary + '80' }}
+        thumbColor={value ? COLORS.primary : colors.textMuted}
       />
     </View>
   );
@@ -47,6 +60,7 @@ function SectionTitle({ label }) {
 
 export default function NotificationSettingsScreen({ navigation }) {
   const { user } = useAuth();
+  const { colors } = useAppState();
   const { prefs, togglePref } = useNotificationPrefs(user?.id);
   const runningInExpoGo = isExpoGo();
 
@@ -74,7 +88,7 @@ export default function NotificationSettingsScreen({ navigation }) {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header title="Pengaturan Notifikasi" onBack={() => navigation.goBack()} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
@@ -82,19 +96,19 @@ export default function NotificationSettingsScreen({ navigation }) {
         {/* Master Switch */}
         <View style={styles.masterWrap}>
           <LinearGradient
-            colors={prefs.pushAll ? [COLORS.primary + '20', COLORS.primaryDark + '10'] : [COLORS.surfaceElevated, COLORS.surfaceElevated]}
-            style={styles.masterCard}
+            colors={prefs.pushAll ? [COLORS.primary + '20', COLORS.primaryDark + '10'] : [colors.surfaceElevated, colors.surfaceElevated]}
+            style={[styles.masterCard, { borderColor: colors.border }]}
           >
             <View style={styles.masterLeft}>
               <LinearGradient
-                colors={prefs.pushAll ? [COLORS.gradientStart, COLORS.gradientEnd] : [COLORS.textMuted, COLORS.textMuted]}
+                colors={prefs.pushAll ? [COLORS.gradientStart, COLORS.gradientEnd] : [colors.textMuted, colors.textMuted]}
                 style={styles.masterIcon}
               >
                 <Ionicons name="notifications" size={26} color="white" />
               </LinearGradient>
               <View>
-                <Text style={styles.masterLabel}>Semua Notifikasi</Text>
-                <Text style={styles.masterDesc}>
+                <Text style={[styles.masterLabel, { color: colors.textPrimary }]}>Semua Notifikasi</Text>
+                <Text style={[styles.masterDesc, { color: colors.textSecondary }]}>
                   {prefs.pushAll ? 'Notifikasi aktif' : 'Notifikasi dimatikan'}
                 </Text>
               </View>
@@ -102,8 +116,8 @@ export default function NotificationSettingsScreen({ navigation }) {
             <Switch
               value={prefs.pushAll}
               onValueChange={() => togglePref('pushAll')}
-              trackColor={{ false: COLORS.border, true: COLORS.primary + '80' }}
-              thumbColor={prefs.pushAll ? COLORS.primary : COLORS.textMuted}
+              trackColor={{ false: colors.border, true: COLORS.primary + '80' }}
+              thumbColor={prefs.pushAll ? COLORS.primary : colors.textMuted}
             />
           </LinearGradient>
         </View>
@@ -111,8 +125,8 @@ export default function NotificationSettingsScreen({ navigation }) {
         <View style={{ opacity: prefs.pushAll ? 1 : 0.4, pointerEvents: prefs.pushAll ? 'auto' : 'none' }}>
           {/* Aktivitas */}
           <SectionTitle label="AKTIVITAS LAPORAN" />
-          <View style={styles.card}>
-            <ToggleRow icon="search" iconColor={COLORS.lost} bgColor={COLORS.lostLight}
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ToggleRow icon="search" iconColor={colors.lost} bgColor={colors.lostLight}
               label="Laporan Hilang Baru"
               desc="Saat ada laporan barang hilang baru di kampus"
               value={prefs.newLostReport} onToggle={() => togglePref('newLostReport')} />
@@ -120,11 +134,11 @@ export default function NotificationSettingsScreen({ navigation }) {
               label="Kecocokan Ditemukan"
               desc="Notifikasi saat sistem menemukan barang yang cocok"
               value={prefs.matchFound} onToggle={() => togglePref('matchFound')} />
-            <ToggleRow icon="hand-left" iconColor={COLORS.accent} bgColor={COLORS.accent + '20'}
+            <ToggleRow icon="hand-left" iconColor={colors.accent} bgColor={colors.accent + '20'}
               label="Permintaan Klaim"
               desc="Saat seseorang mengklaim barang laporanmu"
               value={prefs.claimRequest} onToggle={() => togglePref('claimRequest')} />
-            <ToggleRow icon="refresh-circle" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
+            <ToggleRow icon="refresh-circle" iconColor={colors.primary} bgColor={colors.primary + '20'}
               label="Pembaruan Status"
               desc="Perubahan status pada laporan aktifmu"
               value={prefs.statusUpdate} onToggle={() => togglePref('statusUpdate')} last />
@@ -132,7 +146,7 @@ export default function NotificationSettingsScreen({ navigation }) {
 
           {/* Pesan */}
           <SectionTitle label="PESAN" />
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <ToggleRow icon="chatbubble-ellipses" iconColor="#BF5AF2" bgColor="#BF5AF220"
               label="Pesan Baru"
               desc="Saat ada pesan masuk di percakapanmu"
@@ -141,12 +155,12 @@ export default function NotificationSettingsScreen({ navigation }) {
 
           {/* Lain-lain */}
           <SectionTitle label="LAINNYA" />
-          <View style={styles.card}>
-            <ToggleRow icon="mail" iconColor={COLORS.found} bgColor={COLORS.found + '20'}
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ToggleRow icon="mail" iconColor={colors.found} bgColor={colors.found + '20'}
               label="Ringkasan Email"
               desc="Laporan mingguan aktivitas via email"
               value={prefs.emailDigest} onToggle={() => togglePref('emailDigest')} />
-            <ToggleRow icon="information-circle" iconColor={COLORS.textSecondary} bgColor={COLORS.surfaceElevated}
+            <ToggleRow icon="information-circle" iconColor={colors.textSecondary} bgColor={colors.surfaceElevated}
               label="Info Sistem"
               desc="Pembaruan aplikasi dan pengumuman"
               value={prefs.systemInfo} onToggle={() => togglePref('systemInfo')} last />
@@ -154,12 +168,12 @@ export default function NotificationSettingsScreen({ navigation }) {
 
           {/* Suara & Getaran */}
           <SectionTitle label="SUARA & GETARAN" />
-          <View style={styles.card}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <ToggleRow icon="volume-high" iconColor="#FF9F0A" bgColor="#FF9F0A20"
               label="Suara Notifikasi"
               desc="Putar suara saat notifikasi masuk"
               value={prefs.soundAlert} onToggle={() => togglePref('soundAlert')} />
-            <ToggleRow icon="phone-portrait" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
+            <ToggleRow icon="phone-portrait" iconColor={colors.primary} bgColor={colors.primary + '20'}
               label="Getaran"
               desc="Getar saat ada notifikasi baru"
               value={prefs.vibrate} onToggle={() => togglePref('vibrate')} />
@@ -172,15 +186,15 @@ export default function NotificationSettingsScreen({ navigation }) {
 
         {/* Pengujian */}
         <SectionTitle label="PENGUJIAN" />
-        <View style={styles.testCard}>
+        <View style={[styles.testCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.testHeaderRow}>
-            <View style={styles.modeBadge}>
-              <Text style={styles.modeBadgeText}>
+            <View style={[styles.modeBadge, { backgroundColor: colors.primaryLight }]}>
+              <Text style={[styles.modeBadgeText, { color: colors.accent }]}>
                 {runningInExpoGo ? 'Mode Expo Go' : 'Build Mandiri'}
               </Text>
             </View>
           </View>
-          <Text style={styles.testDesc}>
+          <Text style={[styles.testDesc, { color: colors.textSecondary }]}>
             {runningInExpoGo
               ? 'Notifikasi broadcast laporan hilang muncul sebagai banner sistem saat aplikasi Expo Go sedang terbuka atau aktif.'
               : 'Perangkat mendukung notifikasi push penuh di background dan saat aplikasi ditutup.'}
