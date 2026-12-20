@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, TextInput, RefreshControl, ScrollView,
   ActivityIndicator, Image, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase, USE_MOCK } from '../../config/supabase';
 import { getReports } from '../../services/reportService';
@@ -18,7 +19,7 @@ import FilterModal from '../../components/FilterModal';
 
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useAuth();
-  const { preferences, resumeEventId, colors } = useAppState();
+  const { preferences, resumeEventId, colors, isDarkMode, reportsVersion } = useAppState();
   const { isOnline } = useNetwork();
   const { unreadCount } = useNotifications();
   const insets = useSafeAreaInsets();
@@ -31,8 +32,9 @@ export default function HomeScreen({ navigation }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilter, setShowFilter] = useState(false);
   const [filters, setFilters] = useState({ location: null, dateRange: null });
+  const hasMountedRef = useRef(false);
 
-  const fetchReports = async ({ silent = false } = {}) => {
+  const fetchReports = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setFetchError(null);
     const { data, error } = await getReports({
       type: activeType !== 'all' ? activeType : undefined,
@@ -59,7 +61,7 @@ export default function HomeScreen({ navigation }) {
     }
     setLoading(false);
     setRefreshing(false);
-  };
+  }, [activeType, selectedCategory, filters.location]);
 
   useEffect(() => {
     if (USE_MOCK) {
@@ -115,17 +117,35 @@ export default function HomeScreen({ navigation }) {
     }
 
     fetchReports();
+    hasMountedRef.current = true;
 
     const channel = supabase.channel('public:reports')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => {
-         fetchReports();
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, (payload) => {
+        if (payload?.eventType === 'DELETE' && payload?.old?.id) {
+          setReports((prev) => prev.filter((r) => r.id !== payload.old.id));
+        }
+        fetchReports({ silent: true });
       })
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [activeType, selectedCategory, filters]);
+  }, [fetchReports]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!USE_MOCK && hasMountedRef.current) {
+        fetchReports({ silent: true });
+      }
+    }, [fetchReports])
+  );
+
+  useEffect(() => {
+    if (reportsVersion > 0 && !USE_MOCK) {
+      fetchReports({ silent: true });
+    }
+  }, [reportsVersion, fetchReports]);
 
   useEffect(() => {
     if (resumeEventId > 0 && !USE_MOCK) {
@@ -135,7 +155,7 @@ export default function HomeScreen({ navigation }) {
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [resumeEventId]);
+  }, [resumeEventId, fetchReports]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -189,41 +209,35 @@ export default function HomeScreen({ navigation }) {
         label: 'Lapor Hilang',
         icon: 'search',
         isDark: true,
+        isActive: false,
         onPress: () => navigation.navigate('CreateReport', { type: 'lost' }),
+      },
+      {
+        id: 'report_found',
+        label: 'Lapor Temuan',
+        icon: 'camera-outline',
+        isDark: false,
+        isActive: false,
+        onPress: () => navigation.navigate('CreateReport', { type: 'found' }),
       },
       {
         id: 'found_photos',
         label: 'Foto Temuan',
         icon: 'images-outline',
         isDark: false,
+        isActive: false,
         onPress: () => navigation.navigate('FoundPhotos'),
       },
       {
-        id: 'drop_off',
-        label: 'Pos Satpam',
-        icon: 'shield-checkmark-outline',
-        isDark: false,
-        onPress: () => {
-          setSelectedCategory(null);
-          setActiveType('found');
-        },
-      },
-      {
-        id: 'status_check',
+        id: 'status_found',
         label: 'Status Temuan',
         icon: 'checkmark-circle-outline',
         isDark: false,
-        onPress: () => setActiveType('all'),
-      },
-      {
-        id: 'map_campus',
-        label: 'Peta Kampus',
-        icon: 'compass-outline',
-        isDark: false,
-        onPress: () => navigation.navigate('Map'),
+        isActive: activeType === 'found',
+        onPress: () => setActiveType((prev) => (prev === 'found' ? 'all' : 'found')),
       },
     ],
-    [navigation]
+    [navigation, activeType]
   );
 
   const renderReportItem = useCallback(
@@ -238,40 +252,51 @@ export default function HomeScreen({ navigation }) {
 
   const renderHeader = () => (
     <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top + 10, 44) }]}>
-      {/* Top Greeting Header (Reference Screen 1) */}
+      {/* Top Editorial Greeting Header */}
       <View style={styles.topBar}>
-        <View style={styles.userProfileRow}>
-          <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+        <View style={styles.userTexts}>
+          <Text style={[styles.greetingSubtext, { color: colors.textSecondary }]}>
+            {getGreeting()}
+          </Text>
+          <Text style={[styles.greetingName, { color: colors.textPrimary }]} numberOfLines={1}>
+            Halo, {userProfile?.display_name || 'Mahasiswa UMM'}
+          </Text>
+        </View>
+
+        <View style={styles.topBarActions}>
+          <TouchableOpacity
+            style={[styles.notifBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => navigation.navigate('Notifications')}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Buka notifikasi"
+          >
+            <Ionicons name="notifications-outline" size={21} color={colors.textPrimary} />
+            {unreadCount > 0 && (
+              <View style={[styles.notifBadge, { borderColor: colors.surface }]}>
+                <Text style={styles.notifBadgeText}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.avatar, { backgroundColor: colors.primary }]}
+            onPress={() => navigation.navigate('Profile')}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Buka profil"
+          >
             {userProfile?.photo_url ? (
               <Image source={{ uri: userProfile.photo_url }} style={styles.avatarImg} />
             ) : (
-              <Text style={[styles.avatarLetter, { color: colors.textPrimary }]}>
+              <Text style={styles.avatarLetter}>
                 {(userProfile?.display_name || 'U')[0].toUpperCase()}
               </Text>
             )}
-          </View>
-          <View style={styles.userTexts}>
-            <Text style={[styles.greetingSubtext, { color: colors.textSecondary }]}>{getGreeting()}</Text>
-            <Text style={[styles.greetingName, { color: colors.textPrimary }]}>
-              {userProfile?.display_name || 'Mahasiswa UMM'}
-            </Text>
-          </View>
+          </TouchableOpacity>
         </View>
-
-        <TouchableOpacity
-          style={[styles.notifBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          onPress={() => navigation.navigate('Notifications')}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
-          {unreadCount > 0 && (
-            <View style={styles.notifBadge}>
-              <Text style={styles.notifBadgeText}>
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </Text>
-            </View>
-          )}
-        </TouchableOpacity>
       </View>
 
       {/* Search Bar with Yellow Filter Button */}
@@ -292,15 +317,15 @@ export default function HomeScreen({ navigation }) {
           ) : null}
         </View>
         <TouchableOpacity
-          style={styles.filterBtn}
+          style={[styles.filterBtn, { backgroundColor: colors.primary }]}
           onPress={() => setShowFilter(true)}
           activeOpacity={0.85}
         >
-          <Ionicons name="options-outline" size={20} color="#18181B" />
+          <Ionicons name="options-outline" size={20} color="#1A1916" />
         </TouchableOpacity>
       </View>
 
-      {/* Quick Action Grid (5 Horizontal Buttons) */}
+      {/* Quick Action Grid (4 Horizontal Buttons) */}
       <View style={styles.quickActionsRow}>
         {QUICK_ACTIONS.map(action => (
           <TouchableOpacity
@@ -308,49 +333,80 @@ export default function HomeScreen({ navigation }) {
             style={styles.actionItem}
             onPress={action.onPress}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            accessibilityState={action.id === 'status_found' ? { selected: action.isActive } : undefined}
           >
             <View
               style={[
                 styles.actionIconBox,
                 action.isDark
-                  ? styles.actionIconDark
+                  ? { backgroundColor: isDarkMode ? colors.primary : '#1A1916' }
                   : [styles.actionIconWhite, { backgroundColor: colors.surface, borderColor: colors.border }],
+                action.isActive && {
+                  backgroundColor: colors.tintFound,
+                  borderColor: colors.foundText,
+                  borderWidth: 1.5,
+                },
               ]}
             >
               <Ionicons
                 name={action.icon}
                 size={22}
-                color={action.isDark ? colors.primary : colors.textPrimary}
+                color={
+                  action.isActive
+                    ? colors.foundText
+                    : action.isDark
+                      ? isDarkMode ? '#1A1916' : colors.primary
+                      : colors.textPrimary
+                }
               />
             </View>
-            <Text style={[styles.actionLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+            <Text
+              style={[
+                styles.actionLabel,
+                { color: action.isActive ? colors.foundText : colors.textSecondary },
+                action.isActive && styles.actionLabelActive,
+              ]}
+              numberOfLines={1}
+            >
               {action.label}
             </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Callout / Promo Banner (Reference Screen 1) */}
-      <View style={styles.calloutBanner}>
+      {/* Warm Editorial Hero Card */}
+      <TouchableOpacity
+        style={[styles.calloutBanner, { backgroundColor: colors.heroCard }]}
+        onPress={() => navigation.navigate('CreateReport', { type: 'found' })}
+        activeOpacity={0.85}
+        accessibilityRole="button"
+        accessibilityLabel="Menemukan barang di kampus? Lapor Temuan"
+      >
         <View style={styles.calloutTextCol}>
-          <View style={styles.calloutBadgePill}>
-            <Text style={styles.calloutBadgePillText}>Info Kampus</Text>
-          </View>
-          <Text style={styles.calloutTitle}>Titipkan Barang Temuan</Text>
-          <Text style={styles.calloutDesc}>
-            Simpan temuan di Pos Satpam terdekat agar aman dan cepat terverifikasi.
+          <Text style={[styles.calloutTitle, { color: colors.heroCardText }]}>
+            Menemukan barang di kampus?
           </Text>
+          <Text style={[styles.calloutDesc, { color: colors.heroCardSub }]}>
+            Laporkan segera atau titipkan ke Pos Satpam terdekat agar pemiliknya cepat menemukan.
+          </Text>
+          <View style={[styles.calloutCtaPill, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.calloutCtaText, { color: colors.textPrimary }]}>
+              Lapor Temuan
+            </Text>
+          </View>
         </View>
-        <View style={styles.calloutIconBox}>
-          <Ionicons name="shield-checkmark" size={26} color="#18181B" />
+        <View style={[styles.calloutIconBox, { backgroundColor: colors.tintWarm }]}>
+          <Ionicons name="shield-checkmark-outline" size={26} color={colors.heroCardText} />
         </View>
-      </View>
+      </TouchableOpacity>
 
       {/* Section: Laporan Terbaru (Nearby Lost Items) */}
       <View style={styles.sectionHeaderRow}>
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Laporan Terbaru</Text>
         <TouchableOpacity onPress={() => setActiveType('all')}>
-          <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>Lihat Semua</Text>
+          <Text style={[styles.seeAllText, { color: colors.primaryDark }]}>Lihat Semua</Text>
         </TouchableOpacity>
       </View>
 
@@ -394,7 +450,7 @@ export default function HomeScreen({ navigation }) {
       <View style={styles.sectionHeaderRow}>
         <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Kategori Populer</Text>
         <TouchableOpacity onPress={() => setSelectedCategory(null)}>
-          <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>Reset</Text>
+          <Text style={[styles.seeAllText, { color: colors.primaryDark }]}>Reset</Text>
         </TouchableOpacity>
       </View>
 
@@ -443,8 +499,22 @@ export default function HomeScreen({ navigation }) {
       {/* Feed List Title */}
       <View style={styles.feedHeaderRow}>
         <Text style={[styles.feedTitle, { color: colors.textPrimary }]}>
-          {filtered.length} Laporan Kampus
+          {activeType === 'found'
+            ? `${filtered.length} Laporan Temuan`
+            : activeType === 'lost'
+              ? `${filtered.length} Laporan Hilang`
+              : `${filtered.length} Laporan Kampus`}
         </Text>
+        {activeType !== 'all' && (
+          <TouchableOpacity
+            onPress={() => setActiveType('all')}
+            style={styles.clearTypeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Tampilkan semua laporan"
+          >
+            <Text style={[styles.seeAllText, { color: colors.primaryDark }]}>Tampilkan Semua</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -465,7 +535,7 @@ export default function HomeScreen({ navigation }) {
         renderItem={renderReportItem}
         ListHeaderComponent={renderHeader()}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-        contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 96 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         initialNumToRender={8}
         maxToRenderPerBatch={8}
@@ -477,14 +547,14 @@ export default function HomeScreen({ navigation }) {
               <Ionicons
                 name={isOnline ? 'cloud-offline-outline' : 'wifi-outline'}
                 size={52}
-                color={COLORS.textMuted}
+                color={colors.textMuted}
               />
-              <Text style={styles.emptyTitle}>
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
                 {isOnline ? 'Gagal memuat data' : 'Tidak ada koneksi'}
               </Text>
-              <Text style={styles.emptySubtitle}>{fetchError}</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>{fetchError}</Text>
               <TouchableOpacity
-                style={styles.retryBtn}
+                style={[styles.retryBtn, { backgroundColor: colors.primary }]}
                 onPress={() => { setLoading(true); fetchReports(); }}
                 disabled={!isOnline}
               >
@@ -493,9 +563,9 @@ export default function HomeScreen({ navigation }) {
             </View>
           ) : (
             <View style={styles.empty}>
-              <Ionicons name="file-tray-outline" size={52} color={COLORS.textMuted} />
-              <Text style={styles.emptyTitle}>Tidak ada laporan</Text>
-              <Text style={styles.emptySubtitle}>Belum ada laporan yang sesuai filter.</Text>
+              <Ionicons name="file-tray-outline" size={52} color={colors.textMuted} />
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Tidak ada laporan</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>Belum ada laporan yang sesuai filter.</Text>
             </View>
           )
         }
@@ -534,19 +604,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.base,
     marginBottom: SPACING.base,
+    gap: SPACING.sm,
   },
-  userProfileRow: {
+  topBarActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.md,
+    gap: SPACING.sm,
   },
   avatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -557,10 +626,11 @@ const styles = StyleSheet.create({
   },
   avatarLetter: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: 18,
-    color: COLORS.primaryDark,
+    fontSize: 17,
+    color: '#1A1916',
   },
   userTexts: {
+    flex: 1,
     justifyContent: 'center',
   },
   greetingSubtext: {
@@ -570,7 +640,8 @@ const styles = StyleSheet.create({
   },
   greetingName: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: 17,
+    fontSize: 22,
+    letterSpacing: -0.3,
     color: COLORS.textPrimary,
   },
   notifBtn: {
@@ -643,11 +714,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingHorizontal: SPACING.base,
+    gap: SPACING.sm,
     marginBottom: SPACING.lg,
   },
   actionItem: {
+    flex: 1,
     alignItems: 'center',
-    width: 62,
     gap: 6,
   },
   actionIconBox: {
@@ -672,51 +744,50 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
     textAlign: 'center',
   },
+  actionLabelActive: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+  },
   calloutBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#18181B',
+    backgroundColor: COLORS.heroCard,
     marginHorizontal: SPACING.base,
-    borderRadius: 20,
-    padding: SPACING.base,
+    borderRadius: 22,
+    padding: SPACING.lg,
     marginBottom: SPACING.lg,
-    ...SHADOWS.md,
+    gap: SPACING.md,
   },
   calloutTextCol: {
     flex: 1,
-    paddingRight: SPACING.md,
-  },
-  calloutBadgePill: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#27272A',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-    marginBottom: 6,
-  },
-  calloutBadgePillText: {
-    fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: 10,
-    color: COLORS.primary,
+    gap: 6,
   },
   calloutTitle: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: 15,
-    color: '#FFFFFF',
-    marginBottom: 4,
+    fontSize: 17,
+    lineHeight: 22,
   },
   calloutDesc: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: 11,
-    color: '#A1A1AA',
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  calloutCtaPill: {
+    alignSelf: 'flex-start',
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.base,
+    borderRadius: RADIUS.full,
+    marginTop: 6,
+  },
+  calloutCtaText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: 13,
   },
   calloutIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primary,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -814,9 +885,17 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
   },
   feedHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: SPACING.base,
     marginBottom: SPACING.sm,
     marginTop: SPACING.xs,
+  },
+  clearTypeBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingLeft: SPACING.sm,
   },
   feedTitle: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,

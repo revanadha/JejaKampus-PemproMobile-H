@@ -2,16 +2,20 @@ import React, { useState } from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, ScrollView, KeyboardAvoidingView,
-  Platform, ActivityIndicator, Alert,
+  Platform, ActivityIndicator, Alert, Image,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { useNetwork } from '../../context/NetworkContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
+const APP_LOGO = require('../../../assets/logo.png');
+
 export default function RegisterScreen({ navigation }) {
   const { register } = useAuth();
+  const { colors } = useAppState();
   const { isOnline } = useNetwork();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,33 +63,43 @@ export default function RegisterScreen({ navigation }) {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.container}>
-      <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={StyleSheet.absoluteFillObject} />
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={[styles.container, { backgroundColor: colors.background }]}
+    >
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.textPrimary} />
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+        >
+          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
 
         <View style={styles.header}>
-          <View style={styles.logoMark}>
-            <Ionicons name="person-add-outline" size={26} color={COLORS.primary} />
-          </View>
-          <Text style={styles.title}>Daftar Akun</Text>
-          <Text style={styles.subtitle}>Masukkan email & password untuk membuat akun</Text>
+          <Image
+            source={APP_LOGO}
+            style={styles.logoImage}
+            resizeMode="contain"
+            accessibilityLabel="Logo JejaKampus"
+          />
+          <Text style={[styles.title, { color: colors.textPrimary }]}>Daftar Akun</Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>Masukkan email & password untuk membuat akun</Text>
         </View>
 
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {error ? (
-            <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={16} color={COLORS.lost} />
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={[styles.errorBox, { backgroundColor: colors.tintLost, borderColor: colors.lost }]}>
+              <Ionicons name="alert-circle" size={16} color={colors.lostText} />
+              <Text style={[styles.errorText, { color: colors.lostText }]}>{error}</Text>
             </View>
           ) : null}
 
           {success ? (
-            <View style={styles.successBox}>
-              <Ionicons name="checkmark-circle" size={16} color="#30D158" />
-              <Text style={styles.successText}>{success}</Text>
+            <View style={[styles.successBox, { backgroundColor: colors.tintFound, borderColor: colors.found }]}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.foundText} />
+              <Text style={[styles.successText, { color: colors.foundText }]}>{success}</Text>
             </View>
           ) : null}
 
@@ -97,6 +111,7 @@ export default function RegisterScreen({ navigation }) {
             onChangeText={setEmail}
             keyboardType="email-address"
             autoCapitalize="none"
+            colors={colors}
           />
 
           <InputField
@@ -106,33 +121,38 @@ export default function RegisterScreen({ navigation }) {
             value={password}
             onChangeText={setPassword}
             secureTextEntry={!showPassword}
+            colors={colors}
             rightIcon={
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              >
                 <Ionicons
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                   size={20}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
               </TouchableOpacity>
             }
           />
 
           <TouchableOpacity
-            style={styles.registerBtn}
+            style={[styles.registerBtn, { backgroundColor: colors.primary }]}
             onPress={handleRegister}
             disabled={loading}
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color="#1A1916" />
             ) : (
               <Text style={styles.btnText}>Daftar Sekarang</Text>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.loginLink} onPress={() => navigation.navigate('Login')}>
-            <Text style={styles.loginLinkText}>
-              Sudah punya akun? <Text style={styles.loginLinkHighlight}>Masuk di sini</Text>
+            <Text style={[styles.loginLinkText, { color: colors.textSecondary }]}>
+              Sudah punya akun? <Text style={[styles.loginLinkHighlight, { color: colors.primaryDark }]}>Masuk di sini</Text>
             </Text>
           </TouchableOpacity>
         </View>
@@ -141,12 +161,16 @@ export default function RegisterScreen({ navigation }) {
   );
 }
 
-const InputField = ({ label, icon, rightIcon, ...props }) => (
+const InputField = ({ label, icon, rightIcon, colors, ...props }) => (
   <View style={styles.inputGroup}>
-    <Text style={styles.label}>{label}</Text>
-    <View style={styles.inputWrapper}>
-      <Ionicons name={icon} size={20} color={COLORS.textSecondary} style={styles.inputIcon} />
-      <TextInput style={styles.input} placeholderTextColor={COLORS.textMuted} {...props} />
+    <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>
+    <View style={[styles.inputWrapper, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+      <Ionicons name={icon} size={20} color={colors.textSecondary} style={styles.inputIcon} />
+      <TextInput
+        style={[styles.input, { color: colors.textPrimary }]}
+        placeholderTextColor={colors.textMuted}
+        {...props}
+      />
       {rightIcon}
     </View>
   </View>
@@ -167,15 +191,9 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.lg,
   },
   header: { alignItems: 'center', marginBottom: SPACING.xl },
-  logoMark: {
-    width: 56,
-    height: 56,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoImage: {
+    width: 72,
+    height: 72,
     marginBottom: SPACING.md,
   },
   title: { fontFamily: TYPOGRAPHY.fontFamily.bold, fontSize: TYPOGRAPHY.sizes['2xl'], color: COLORS.textPrimary },
@@ -199,7 +217,7 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm,
     marginBottom: SPACING.base,
   },
-  btnText: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.base, color: 'white' },
+  btnText: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.base, color: '#1A1916' },
   loginLink: { alignItems: 'center', paddingVertical: SPACING.xs },
   loginLinkText: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary },
   loginLinkHighlight: { color: COLORS.primary, fontFamily: TYPOGRAPHY.fontFamily.semiBold },

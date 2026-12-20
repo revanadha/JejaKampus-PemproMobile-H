@@ -18,7 +18,7 @@ dayjs.locale('id');
 
 const NotifCard = React.memo(function NotifCard({ item, onPress, colors }) {
   const scale = useRef(new Animated.Value(1)).current;
-  const meta = getNotificationMeta(item.type);
+  const meta = getNotificationMeta(item.type, colors);
   const isUnread = !item.is_read;
 
   const pressIn = () => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start();
@@ -146,7 +146,7 @@ export default function NotificationsScreen({ navigation }) {
           <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Notifikasi gagal dimuat</Text>
           <Text style={[styles.emptySub, { color: colors.textSecondary }]}>{error}</Text>
           <TouchableOpacity
-            style={styles.retryBtn}
+            style={[styles.retryBtn, { backgroundColor: colors.primary }]}
             onPress={handleRefresh}
             activeOpacity={0.8}
             accessibilityRole="button"
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   notifCardUnread: {
-    borderColor: '#F59E0B66',
+    borderColor: COLORS.primary,
   },
   iconChip: {
     width: 46,
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   cardTitleBold: {
-    color: '#18181B',
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
   },
   cardTime: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
@@ -357,6 +357,6 @@ const styles = StyleSheet.create({
   retryText: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     fontSize: 13,
-    color: COLORS.accent,
+    color: '#1A1916',
   },
 });

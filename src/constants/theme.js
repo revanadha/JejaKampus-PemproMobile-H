@@ -1,86 +1,107 @@
 // Design System & Theme Constants
-// Reference: Clean Modern Neo-Utility Style (Soft Light, Warm Gold & Charcoal)
+// Visual Direction: Warm Editorial Paper & Honey Amber
 
 export const LIGHT_COLORS = {
-  // Primary Palette (Warm Amber / Gold as featured in reference UI)
-  primary: '#F59E0B',
-  primaryDark: '#D97706',
-  primaryLight: '#FEF3C7',
+  // Primary Palette (Honey Amber)
+  primary: '#F4B024',
+  primaryDark: '#9A5B04',
+  primaryLight: '#FDF2D6',
 
-  // Accent (Charcoal Dark for callout cards & contrast elements)
-  accent: '#18181B',
-  accentDark: '#09090B',
-  accentLight: '#27272A',
+  // Accent (Warm Charcoal Ink)
+  accent: '#1A1916',
+  accentDark: '#12110F',
+  accentLight: '#2E2B26',
 
   // Status Colors
-  lost: '#EF4444',
-  lostLight: '#FEE2E2',
-  lostDark: '#DC2626',
-  found: '#10B981',
-  foundLight: '#D1FAE5',
-  foundDark: '#059669',
-  pending: '#F59E0B',
+  lost: '#C9372C',
+  lostLight: '#F5E1DC',
+  lostDark: '#9F2B24',
+  found: '#157A54',
+  foundLight: '#E1EFE6',
+  foundDark: '#146446',
+  pending: '#C27803',
 
-  // Backgrounds (Clean modern off-white and pure white cards)
-  background: '#F8F9FB',
-  headerBackground: '#FFFDF8',
+  // Editorial Surface Tints
+  heroCard: '#F7CB63',
+  heroCardText: '#1A1916',
+  heroCardSub: '#3F3829',
+  tintLost: '#F5E1DC',
+  tintFound: '#E1EFE6',
+  tintSand: '#EAE4D7',
+  tintWarm: '#FDECC2',
+  lostText: '#9F2B24',
+  foundText: '#146446',
+
+  // Backgrounds (Warm Paper & Crisp White Cards)
+  background: '#F5F3EE',
+  headerBackground: '#F5F3EE',
   surface: '#FFFFFF',
-  surfaceElevated: '#F3F4F6',
+  surfaceElevated: '#ECE8DF',
   surfaceCard: '#FFFFFF',
 
   // Text
-  textPrimary: '#111827',
-  textSecondary: '#6B7280',
-  textMuted: '#9CA3AF',
+  textPrimary: '#1A1916',
+  textSecondary: '#57534B',
+  textMuted: '#6B665D',
   textInverse: '#FFFFFF',
 
   // Border
-  border: '#E5E7EB',
-  borderLight: '#F3F4F6',
+  border: '#E5E0D5',
+  borderLight: '#EFECE5',
 
-  // Gradient stops
-  gradientStart: '#F59E0B',
-  gradientEnd: '#D97706',
+  // Gradient stops (kept for compatibility on existing buttons)
+  gradientStart: '#F4B024',
+  gradientEnd: '#D99116',
 
   // Category colors
-  categoryElektronik: '#F59E0B',
-  categoryDokumen: '#3B82F6',
-  categoryKunci: '#EAB308',
-  categoryPakaian: '#8B5CF6',
-  categoryDompet: '#10B981',
-  categoryLainnya: '#6B7280',
+  categoryElektronik: '#9A5B04',
+  categoryDokumen: '#1E4E8C',
+  categoryKunci: '#854D0E',
+  categoryPakaian: '#5B3E8C',
+  categoryDompet: '#146446',
+  categoryLainnya: '#57534B',
 };
 
 export const DARK_COLORS = {
   ...LIGHT_COLORS,
-  primary: '#F59E0B',
-  primaryDark: '#D97706',
-  primaryLight: '#3B2D10',
+  primary: '#F7B938',
+  primaryDark: '#F7B938',
+  primaryLight: '#3D3117',
 
-  accent: '#F59E0B',
-  accentDark: '#D97706',
-  accentLight: '#27272A',
+  accent: '#F7B938',
+  accentDark: '#E09F1F',
+  accentLight: '#2E2A24',
 
   lost: '#F87171',
-  lostLight: '#3B1818',
+  lostLight: '#3B201D',
   lostDark: '#EF4444',
   found: '#34D399',
-  foundLight: '#10352A',
+  foundLight: '#173226',
   foundDark: '#10B981',
 
-  background: '#0F1115',
-  headerBackground: '#14171F',
-  surface: '#181B22',
-  surfaceElevated: '#232732',
-  surfaceCard: '#181B22',
+  heroCard: '#3D3117',
+  heroCardText: '#F8F6F1',
+  heroCardSub: '#E4DCCB',
+  tintLost: '#3B201D',
+  tintFound: '#173226',
+  tintSand: '#2E2A24',
+  tintWarm: '#52421F',
+  lostText: '#FCA5A5',
+  foundText: '#6EE7B7',
 
-  textPrimary: '#F9FAFB',
-  textSecondary: '#A1A1AA',
-  textMuted: '#71717A',
-  textInverse: '#111827',
+  background: '#141311',
+  headerBackground: '#141311',
+  surface: '#1F1D1A',
+  surfaceElevated: '#2C2924',
+  surfaceCard: '#1F1D1A',
 
-  border: '#2B303D',
-  borderLight: '#222631',
+  textPrimary: '#F8F6F1',
+  textSecondary: '#CFCAC0',
+  textMuted: '#ADA79C',
+  textInverse: '#141311',
+
+  border: '#3E3932',
+  borderLight: '#2C2924',
 };
 
 export const COLORS = LIGHT_COLORS;

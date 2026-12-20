@@ -1,343 +1,374 @@
 import React from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking,
+  View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking, Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppState } from '../../context/AppStateContext';
+import { TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
-function Header({ title, onBack }) {
+const APP_LOGO = require('../../../assets/logo.png');
+
+function InfoRow({ label, value, last, colors }) {
   return (
-    <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.header}>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-        <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={{ width: 40 }} />
-    </LinearGradient>
-  );
-}
-
-function SectionTitle({ label }) {
-  return <Text style={styles.sectionLabel}>{label}</Text>;
-}
-
-function InfoRow({ label, value, last }) {
-  return (
-    <View style={[styles.infoRow, !last && styles.infoRowBorder]}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
+    <View
+      style={[
+        styles.infoRow,
+        !last && { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+      ]}
+    >
+      <Text style={[styles.infoLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.infoValue, { color: colors.textPrimary }]}>{value}</Text>
     </View>
   );
 }
 
-function LinkRow({ icon, iconColor, bgColor, label, onPress, last }) {
+function LinkRow({ icon, label, onPress, last, colors }) {
   return (
     <TouchableOpacity
-      style={[styles.linkRow, !last && styles.rowBorder]}
+      style={[
+        styles.linkRow,
+        !last && { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+      ]}
       onPress={onPress}
-      activeOpacity={0.7}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={label}
     >
-      <View style={[styles.linkIcon, { backgroundColor: bgColor }]}>
-        <Ionicons name={icon} size={18} color={iconColor} />
+      <View style={[styles.linkIcon, { backgroundColor: colors.surfaceElevated }]}>
+        <Ionicons name={icon} size={18} color={colors.textPrimary} />
       </View>
-      <Text style={styles.linkLabel}>{label}</Text>
-      <Ionicons name="open-outline" size={16} color={COLORS.textMuted} />
+      <Text style={[styles.linkLabel, { color: colors.textPrimary }]}>{label}</Text>
+      <Ionicons name="open-outline" size={16} color={colors.textMuted} />
     </TouchableOpacity>
   );
 }
 
 const TEAM = [
-  { name: 'Revan Adha', role: 'Lead Developer & UI/UX', initials: 'RA', color: '#0A84FF' },
-  { name: 'Tim H', role: 'Backend & Firebase', initials: 'TH', color: '#BF5AF2' },
-  { name: 'Pembimbing UMM', role: 'Dosen Pembimbing', initials: 'UMM', color: '#00D4AA' },
+  { name: 'Revan Adha', role: 'Frontend & testing', initials: 'RA' },
+  { name: 'Bayu Adi Nugroho', role: 'Backend & testing', initials: 'BA' },
+];
+
+const FEATURES = [
+  { icon: 'document-text-outline', label: 'Laporan Digital', desc: 'Buat laporan hilang atau temuan dengan foto' },
+  { icon: 'compass-outline', label: 'Peta Kampus', desc: 'Lihat titik laporan aktif di area UMM' },
+  { icon: 'chatbubbles-outline', label: 'Chat Langsung', desc: 'Hubungi pelapor atau penemu secara cepat' },
+  { icon: 'notifications-outline', label: 'Notifikasi', desc: 'Peringatan laporan barang hilang baru' },
 ];
 
 export default function AboutScreen({ navigation }) {
+  const { colors } = useAppState();
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.container}>
-      <Header title="Tentang JejaKampus" onBack={() => navigation.goBack()} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: Math.max(insets.top + 10, 44),
+            backgroundColor: colors.background,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+        >
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Tentang JejaKampus</Text>
+        <View style={{ width: 44 }} />
+      </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
-
-        {/* Hero Logo */}
-        <View style={styles.heroSection}>
-          <LinearGradient
-            colors={[COLORS.gradientStart, COLORS.gradientEnd]}
-            style={styles.logoGradient}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-          >
-            <Ionicons name="search" size={44} color="white" />
-          </LinearGradient>
-          <Text style={styles.appName}>JejaKampus</Text>
-          <View style={styles.versionBadge}>
-            <Text style={styles.versionBadgeText}>v1.0.0</Text>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 32, 48) }}
+      >
+        <View style={[styles.heroCard, { backgroundColor: colors.heroCard }]}>
+          <View style={[styles.logoMark, { backgroundColor: colors.surface }]}>
+            <Image
+              source={APP_LOGO}
+              style={styles.logoImage}
+              resizeMode="contain"
+              accessibilityLabel="Logo JejaKampus"
+            />
           </View>
-          <Text style={styles.tagline}>Temukan yang Hilang,{'\n'}Kembalikan yang Tersesat</Text>
-          <Text style={styles.campusTag}>🎓 Universitas Muhammadiyah Malang</Text>
+          <Text style={[styles.appName, { color: colors.heroCardText }]}>JejaKampus</Text>
+          <Text style={[styles.tagline, { color: colors.heroCardSub }]}>
+            Platform pelaporan barang hilang dan temuan untuk sivitas akademika Universitas Muhammadiyah Malang.
+          </Text>
+          <View style={[styles.versionPill, { backgroundColor: colors.surface }]}>
+            <Text style={[styles.versionPillText, { color: colors.textPrimary }]}>Versi 1.0.0</Text>
+          </View>
         </View>
 
-        {/* Tentang Aplikasi */}
-        <SectionTitle label="TENTANG APLIKASI" />
-        <View style={styles.descCard}>
-          <Text style={styles.descText}>
-            JejaKampus adalah platform Lost {'&'} Found digital khusus sivitas akademika UMM.
-            Aplikasi ini memudahkan pelaporan barang hilang dan temuan, menghubungkan penemu
-            dengan pemilik barang melalui chat langsung, serta menampilkan titik laporan
-            di peta kampus secara real-time.
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>Fitur Utama</Text>
+        <View style={styles.featureGrid}>
+          {FEATURES.map((f) => (
+            <View
+              key={f.label}
+              style={[styles.featureCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            >
+              <View style={[styles.featureIcon, { backgroundColor: colors.surfaceElevated }]}>
+                <Ionicons name={f.icon} size={22} color={colors.textPrimary} />
+              </View>
+              <Text style={[styles.featureLabel, { color: colors.textPrimary }]}>{f.label}</Text>
+              <Text style={[styles.featureDesc, { color: colors.textSecondary }]}>{f.desc}</Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>Informasi Versi</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <InfoRow label="Versi Aplikasi" value="1.0.0" colors={colors} />
+          <InfoRow label="Expo SDK" value="58" colors={colors} />
+          <InfoRow label="React Native" value="0.88" colors={colors} />
+          <InfoRow label="Backend" value="Supabase" colors={colors} />
+          <InfoRow label="Platform" value="Android & iOS" colors={colors} />
+          <InfoRow label="Tahun Rilis" value="2026" last colors={colors} />
+        </View>
+
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>Tim Pengembang</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {TEAM.map((member, i) => (
+            <View
+              key={member.name}
+              style={[
+                styles.teamRow,
+                i < TEAM.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+              ]}
+            >
+              <View style={[styles.teamAvatar, { backgroundColor: colors.tintSand }]}>
+                <Text style={[styles.teamAvatarText, { color: colors.textPrimary }]}>
+                  {member.initials}
+                </Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.teamName, { color: colors.textPrimary }]}>{member.name}</Text>
+                <Text style={[styles.teamRole, { color: colors.textSecondary }]}>{member.role}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>Tautan</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <LinkRow
+            icon="globe-outline"
+            label="Website UMM"
+            onPress={() => Linking.openURL('https://www.umm.ac.id')}
+            colors={colors}
+          />
+          <LinkRow
+            icon="logo-github"
+            label="Source Code (GitHub)"
+            onPress={() => Linking.openURL('https://github.com/revanadha/JejaKampus-PemproMobile-H')}
+            last
+            colors={colors}
+          />
+        </View>
+
+        <View style={styles.footer}>
+          <Text style={[styles.footerSub, { color: colors.textMuted }]}>
+            2026 JejaKampus · Universitas Muhammadiyah Malang
+          </Text>
+          <Text style={[styles.footerSub, { color: colors.textMuted }]}>
+            Mata Kuliah Pemrograman Mobile H, Informatika UMM
           </Text>
         </View>
-
-        {/* Fitur Unggulan */}
-        <SectionTitle label="FITUR UNGGULAN" />
-        <View style={styles.featureGrid}>
-          {[
-            { icon: 'document-text', color: '#0A84FF', label: 'Laporan Digital', desc: 'Buat laporan hilang/temuan dengan foto' },
-            { icon: 'map', color: '#30D158', label: 'Peta Real-time', desc: 'Lihat titik laporan di kampus' },
-            { icon: 'chatbubbles', color: '#BF5AF2', label: 'Chat Langsung', desc: 'Hubungi penemu/pemilik' },
-            { icon: 'notifications', color: '#FF9F0A', label: 'Notifikasi Pintar', desc: 'Alert saat barang cocok ditemukan' },
-            { icon: 'shield-checkmark', color: '#00D4AA', label: 'Data Aman', desc: 'Sesi terenkripsi di perangkat' },
-            { icon: 'search-circle', color: '#FF453A', label: 'Deteksi Cocok', desc: 'Sistem otomatis cocokkan laporan' },
-          ].map((f, i) => (
-            <View key={i} style={styles.featureCard}>
-              <View style={[styles.featureIcon, { backgroundColor: f.color + '20' }]}>
-                <Ionicons name={f.icon} size={24} color={f.color} />
-              </View>
-              <Text style={styles.featureLabel}>{f.label}</Text>
-              <Text style={styles.featureDesc}>{f.desc}</Text>
-            </View>
-          ))}
-        </View>
-
-        {/* Info Versi */}
-        <SectionTitle label="INFORMASI VERSI" />
-        <View style={styles.infoCard}>
-          <InfoRow label="Versi Aplikasi" value="1.0.0" />
-          <InfoRow label="SDK Expo" value="57.0.25" />
-          <InfoRow label="React Native" value="0.86.3" />
-          <InfoRow label="Firebase SDK" value="12.19.0" />
-          <InfoRow label="Platform" value="Android & iOS" />
-          <InfoRow label="Tahun Rilis" value="2026" last />
-        </View>
-
-        {/* Tim Pengembang */}
-        <SectionTitle label="TIM PENGEMBANG" />
-        <View style={styles.teamCard}>
-          {TEAM.map((member, i) => (
-            <View key={i} style={[styles.teamRow, i < TEAM.length - 1 && styles.rowBorder]}>
-              <LinearGradient
-                colors={[member.color, member.color + 'AA']}
-                style={styles.teamAvatar}
-              >
-                <Text style={styles.teamAvatarText}>{member.initials}</Text>
-              </LinearGradient>
-              <View>
-                <Text style={styles.teamName}>{member.name}</Text>
-                <Text style={styles.teamRole}>{member.role}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/* Tautan */}
-        <SectionTitle label="TAUTAN" />
-        <View style={styles.linkCard}>
-          <LinkRow icon="globe-outline" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
-            label="Website UMM"
-            onPress={() => Linking.openURL('https://www.umm.ac.id')} />
-          <LinkRow icon="logo-github" iconColor={COLORS.textSecondary} bgColor={COLORS.surfaceElevated}
-            label="Source Code (GitHub)"
-            onPress={() => Linking.openURL('https://github.com')} />
-          <LinkRow icon="document-text-outline" iconColor="#FF9F0A" bgColor="#FF9F0A20"
-            label="Kebijakan Privasi"
-            onPress={() => Linking.openURL('https://www.umm.ac.id')} last />
-        </View>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <LinearGradient
-            colors={[COLORS.primary + '15', COLORS.primaryDark + '08']}
-            style={styles.footerInner}
-          >
-            <Text style={styles.footerText}>Dibuat dengan ❤️ untuk sivitas UMM</Text>
-            <Text style={styles.footerSub}>© 2026 JejaKampus · Universitas Muhammadiyah Malang</Text>
-            <Text style={styles.footerSub}>Mata Kuliah Pemrograman Mobile — Kelompok H</Text>
-          </LinearGradient>
-        </View>
-
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 55, paddingBottom: SPACING.md, paddingHorizontal: SPACING.base,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: SPACING.md,
+    paddingHorizontal: SPACING.base,
   },
   backBtn: {
-    width: 40, height: 40, borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceElevated,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: COLORS.border,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   headerTitle: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.lg,
   },
 
-  heroSection: {
-    alignItems: 'center',
-    paddingVertical: SPACING['2xl'],
-    paddingHorizontal: SPACING.base,
+  heroCard: {
+    marginHorizontal: SPACING.base,
+    marginTop: SPACING.sm,
+    padding: SPACING.lg,
+    borderRadius: 22,
+    gap: SPACING.sm,
   },
-  logoGradient: {
-    width: 100, height: 100, borderRadius: 28,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: SPACING.md,
+  logoMark: {
+    width: 68,
+    height: 68,
+    borderRadius: 18,
+    padding: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  logoImage: {
+    width: '100%',
+    height: '100%',
   },
   appName: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: TYPOGRAPHY.sizes['3xl'], color: COLORS.textPrimary,
-    letterSpacing: -0.5,
-  },
-  versionBadge: {
-    backgroundColor: COLORS.primary + '20',
-    paddingHorizontal: SPACING.md, paddingVertical: 4,
-    borderRadius: RADIUS.full,
-    marginTop: SPACING.sm, marginBottom: SPACING.md,
-    borderWidth: 1, borderColor: COLORS.primary + '40',
-  },
-  versionBadgeText: {
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.primary,
+    fontSize: 26,
+    letterSpacing: -0.4,
   },
   tagline: {
-    fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.md, color: COLORS.textSecondary,
-    textAlign: 'center', lineHeight: 26,
-  },
-  campusTag: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textMuted,
-    marginTop: SPACING.sm,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    lineHeight: 20,
+  },
+  versionPill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: SPACING.md,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+    marginTop: 4,
+  },
+  versionPillText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.xs,
   },
 
   sectionLabel: {
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textMuted, letterSpacing: 1,
-    marginTop: SPACING.xl, marginBottom: SPACING.sm,
-    marginLeft: SPACING.base + 4,
-  },
-
-  descCard: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 16,
+    marginTop: SPACING.xl,
+    marginBottom: SPACING.sm,
     marginHorizontal: SPACING.base,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-    padding: SPACING.base,
-  },
-  descText: {
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textSecondary,
-    lineHeight: 24,
   },
 
   featureGrid: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    paddingHorizontal: SPACING.base, gap: SPACING.sm,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: SPACING.base,
+    gap: SPACING.sm,
   },
   featureCard: {
-    width: '47.5%',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-    padding: SPACING.md, gap: 6,
+    width: '48.5%',
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: SPACING.md,
+    gap: 6,
   },
-  featureIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  featureIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   featureLabel: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.base,
+    marginTop: 2,
   },
   featureDesc: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textMuted, lineHeight: 16,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    lineHeight: 16,
   },
 
-  infoCard: {
+  card: {
     marginHorizontal: SPACING.base,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
+    borderRadius: 18,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   infoRow: {
-    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: SPACING.base, paddingVertical: SPACING.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.md,
+    minHeight: 48,
   },
-  infoRowBorder: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
   infoLabel: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textSecondary,
+    fontSize: TYPOGRAPHY.sizes.base,
   },
   infoValue: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.base,
   },
 
-  teamCard: {
-    marginHorizontal: SPACING.base,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-    overflow: 'hidden',
-  },
   teamRow: {
-    flexDirection: 'row', alignItems: 'center', gap: SPACING.md,
-    paddingHorizontal: SPACING.base, paddingVertical: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.md,
   },
   teamAvatar: {
-    width: 46, height: 46, borderRadius: 14,
-    alignItems: 'center', justifyContent: 'center',
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   teamAvatarText: {
-    fontFamily: TYPOGRAPHY.fontFamily.bold, fontSize: 14, color: 'white',
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 14,
   },
   teamName: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.base,
   },
   teamRole: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textMuted, marginTop: 2,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    marginTop: 2,
   },
 
-  linkCard: {
-    marginHorizontal: SPACING.base,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-    overflow: 'hidden',
-  },
   linkRow: {
-    flexDirection: 'row', alignItems: 'center', gap: SPACING.md,
-    paddingHorizontal: SPACING.base, paddingVertical: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.md,
+    minHeight: 56,
   },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  linkIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  linkIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   linkLabel: {
     flex: 1,
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.base,
   },
 
-  footer: { margin: SPACING.base, marginTop: SPACING.xl },
-  footerInner: {
-    alignItems: 'center', gap: 6, padding: SPACING.xl,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-  },
-  footerText: {
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textSecondary,
+  footer: {
+    marginHorizontal: SPACING.base,
+    marginTop: SPACING.xl,
+    alignItems: 'center',
+    gap: 4,
   },
   footerSub: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textMuted, textAlign: 'center',
+    fontSize: TYPOGRAPHY.sizes.xs,
+    textAlign: 'center',
   },
 });

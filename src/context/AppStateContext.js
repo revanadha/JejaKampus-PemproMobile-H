@@ -33,6 +33,8 @@ const AppStateContext = createContext({
   resumeEventId: 0,
   showResumeBanner: false,
   dismissResumeBanner: () => {},
+  reportsVersion: 0,
+  notifyReportsChanged: () => {},
 });
 
 export const useAppState = () => useContext(AppStateContext);
@@ -45,6 +47,11 @@ export function AppStateProvider({ children }) {
   const [lifecycleMeta, setLifecycleMeta] = useState(DEFAULT_LIFECYCLE_META);
   const [resumeEventId, setResumeEventId] = useState(0);
   const [showResumeBanner, setShowResumeBanner] = useState(false);
+  const [reportsVersion, setReportsVersion] = useState(0);
+
+  const notifyReportsChanged = useCallback(() => {
+    setReportsVersion((prev) => prev + 1);
+  }, []);
 
   const preferencesRef = useRef(DEFAULT_APP_PREFS);
   const lifecycleMetaRef = useRef(DEFAULT_LIFECYCLE_META);
@@ -211,6 +218,8 @@ export function AppStateProvider({ children }) {
       resumeEventId,
       showResumeBanner,
       dismissResumeBanner,
+      reportsVersion,
+      notifyReportsChanged,
     }),
     [
       preferences,
@@ -225,6 +234,8 @@ export function AppStateProvider({ children }) {
       resumeEventId,
       showResumeBanner,
       dismissResumeBanner,
+      reportsVersion,
+      notifyReportsChanged,
     ]
   );
 

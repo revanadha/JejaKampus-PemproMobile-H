@@ -1,4 +1,4 @@
-﻿/**
+/**
  * reportService.js
  * CRUD lengkap untuk tabel 'reports' menggunakan apiService (token-based).
  *
@@ -75,12 +75,37 @@ export const createReport = async (reportData) => {
  * @param {object} updates - Field yang diubah, mis. { status: 'resolved' }
  */
 export const updateReport = async (reportId, updates) => {
+  if (!reportId) {
+    return {
+      data: null,
+      error: { code: 'INVALID_ID', message: 'ID laporan tidak valid.' },
+      status: 400,
+    };
+  }
+
   const { data, error, status } = await apiPut(
     'reports',
     { id: `eq.${reportId}` },
     { ...updates, updated_at: new Date().toISOString() }
   );
-  return { data: Array.isArray(data) ? data[0] : data, error, status };
+
+  if (error) {
+    return { data: null, error, status };
+  }
+
+  if (status !== 204 && Array.isArray(data) && data.length === 0) {
+    return {
+      data: null,
+      error: {
+        code: 'UPDATE_NOT_ALLOWED',
+        message:
+          'Laporan tidak dapat diperbarui. Pastikan Anda adalah pemilik laporan ini dan kebijakan UPDATE (RLS) di Supabase sudah aktif.',
+      },
+      status: 403,
+    };
+  }
+
+  return { data: Array.isArray(data) ? data[0] : data, error: null, status };
 };
 
 /**
@@ -91,11 +116,61 @@ export const updateReport = async (reportId, updates) => {
 export const updateReportStatus = (reportId, newStatus) =>
   updateReport(reportId, { status: newStatus });
 
+/**
+ * Pindahkan laporan ke kategori Laporan Temuan dengan status Selesai.
+ * @param {string} reportId
+ */
+export const markReportAsFound = (reportId) =>
+  updateReport(reportId, { type: 'found', status: 'resolved' });
+
 // ─── DELETE ───────────────────────────────────────────────────────────────────
 
 /**
  * Hapus laporan berdasarkan ID (hanya oleh pemilik / RLS enforced).
  * @param {string} reportId
  */
-export const deleteReport = async (reportId) =>
-  apiDelete('reports', { id: `eq.${reportId}` });
+export const deleteReport = async (reportId) => {
+  if (!reportId) {
+    return {
+      data: null,
+      error: { code: 'INVALID_ID', message: 'ID laporan tidak valid.' },
+      status: 400,
+    };
+  }
+
+  const { data, error, status } = await apiDelete('reports', { id: `eq.${reportId}` });
+
+  if (error) {
+    const msg = (error.message || '').toLowerCase();
+    if (msg.includes('foreign key') || msg.includes('23503')) {
+      return {
+        data: null,
+        error: {
+          ...error,
+          message:
+            'Laporan tidak dapat dihapus karena masih terhubung ke data chat/notifikasi. Jalankan migrasi SQL penghapusan laporan di Supabase terlebih dahulu.',
+        },
+        status,
+      };
+    }
+    return { data: null, error, status };
+  }
+
+  if (status !== 204 && Array.isArray(data) && data.length === 0) {
+    return {
+      data: null,
+      error: {
+        code: 'DELETE_NOT_ALLOWED',
+        message:
+          'Laporan tidak dapat dihapus. Pastikan Anda adalah pemilik laporan ini dan kebijakan DELETE (RLS) di Supabase sudah aktif.',
+      },
+      status: 403,
+    };
+  }
+
+  return {
+    data: Array.isArray(data) ? data[0] : data,
+    error: null,
+    status,
+  };
+};

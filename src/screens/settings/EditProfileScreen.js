@@ -66,6 +66,7 @@ function InputField({ label, value, onChangeText, placeholder, icon, keyboardTyp
 export default function EditProfileScreen({ navigation }) {
   const { user, userProfile, updateProfile } = useAuth();
   const { colors } = useAppState();
+  const insets = useSafeAreaInsets();
   const [displayName, setDisplayName] = useState(
     userProfile?.display_name || userProfile?.displayName || ''
   );
@@ -148,24 +149,24 @@ export default function EditProfileScreen({ navigation }) {
           <View style={styles.avatarSection}>
             <TouchableOpacity style={styles.avatarWrap} onPress={pickImage} activeOpacity={0.8}>
               {photoURI ? (
-                <Image source={{ uri: photoURI }} style={styles.avatarImg} />
+                <Image source={{ uri: photoURI }} style={[styles.avatarImg, { borderColor: colors.primary }]} />
               ) : (
-                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.avatarGradient}>
-                  <Text style={styles.avatarInitial}>{initial}</Text>
-                </LinearGradient>
+                <View style={[styles.avatarGradient, { backgroundColor: colors.primary }]}>
+                  <Text style={[styles.avatarInitial, { color: '#1A1916' }]}>{initial}</Text>
+                </View>
               )}
               <View style={[styles.avatarEditBadge, { borderColor: colors.background }]}>
-                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.avatarEditGradient}>
-                  <Ionicons name="camera" size={14} color="white" />
-                </LinearGradient>
+                <View style={[styles.avatarEditGradient, { backgroundColor: colors.primary }]}>
+                  <Ionicons name="camera" size={14} color="#1A1916" />
+                </View>
               </View>
             </TouchableOpacity>
-            <Text style={styles.changePhotoText}>Ketuk untuk ubah foto</Text>
+            <Text style={[styles.changePhotoText, { color: colors.primaryDark }]}>Ketuk untuk ubah foto</Text>
           </View>
 
           {/* Form */}
           <View style={styles.formSection}>
-            <Text style={styles.sectionLabel}>INFORMASI DASAR</Text>
+            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>INFORMASI DASAR</Text>
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <InputField label="Nama Lengkap" value={displayName} onChangeText={setDisplayName}
                 placeholder="Masukkan nama lengkap" icon="person-outline" />
@@ -175,7 +176,7 @@ export default function EditProfileScreen({ navigation }) {
                 placeholder="08xxxxxxxxxx" icon="call-outline" keyboardType="phone-pad" />
             </View>
 
-            <Text style={styles.sectionLabel}>INFORMASI AKADEMIK</Text>
+            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>INFORMASI AKADEMIK</Text>
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <InputField label="NIM" value={nim} onChangeText={setNim}
                 placeholder="Nomor Induk Mahasiswa" icon="card-outline" keyboardType="numeric" />
@@ -183,7 +184,7 @@ export default function EditProfileScreen({ navigation }) {
                 placeholder="Contoh: Teknik Informatika" icon="school-outline" />
             </View>
 
-            <Text style={styles.sectionLabel}>TENTANG SAYA</Text>
+            <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>TENTANG SAYA</Text>
             <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <InputField label="Bio" value={bio} onChangeText={setBio}
                 placeholder="Ceritakan sedikit tentang dirimu..." icon="create-outline" multiline />
@@ -192,18 +193,30 @@ export default function EditProfileScreen({ navigation }) {
         </ScrollView>
 
         {/* Save Button */}
-        <View style={[styles.saveBtnWrap, { backgroundColor: colors.background, borderTopColor: colors.border }]}>
-          <TouchableOpacity onPress={handleSave} disabled={saving} activeOpacity={0.85}>
-            <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.saveBtn}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-              {saving
-                ? <Text style={styles.saveBtnText}>Menyimpan...</Text>
-                : <>
-                  <Ionicons name="checkmark-circle-outline" size={20} color="white" />
-                  <Text style={styles.saveBtnText}>Simpan Perubahan</Text>
-                </>
-              }
-            </LinearGradient>
+        <View
+          style={[
+            styles.saveBtnWrap,
+            {
+              backgroundColor: colors.background,
+              borderTopColor: colors.border,
+              paddingBottom: Math.max(insets.bottom + 12, 20),
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={[styles.saveBtn, { backgroundColor: colors.primary }]}
+            onPress={handleSave}
+            disabled={saving}
+            activeOpacity={0.85}
+          >
+            {saving ? (
+              <Text style={[styles.saveBtnText, { color: '#1A1916' }]}>Menyimpan...</Text>
+            ) : (
+              <>
+                <Ionicons name="checkmark-circle-outline" size={20} color="#1A1916" />
+                <Text style={[styles.saveBtnText, { color: '#1A1916' }]}>Simpan Perubahan</Text>
+              </>
+            )}
           </TouchableOpacity>
         </View>
       </View>

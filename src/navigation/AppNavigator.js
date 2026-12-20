@@ -1,11 +1,10 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, getFocusedRouteNameFromRoute } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { View, Text, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, Image, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { useAuth } from '../context/AuthContext';
 import { useAppState } from '../context/AppStateContext';
@@ -37,6 +36,7 @@ import AboutScreen from '../screens/settings/AboutScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
+const APP_LOGO = require('../../assets/logo.png');
 
 // Home Stack
 function HomeStack() {
@@ -50,10 +50,18 @@ function HomeStack() {
   );
 }
 
-// Custom Tab Bar — Modern Floating Dock matching reference design
+// Custom Tab Bar: Grounded warm paper bar matching editorial reference
 function CustomTabBar({ state, descriptors, navigation }) {
   const insets = useSafeAreaInsets();
   const { colors } = useAppState();
+  const currentTabRoute = state.routes[state.index];
+  const nestedRouteName = currentTabRoute
+    ? getFocusedRouteNameFromRoute(currentTabRoute)
+    : undefined;
+  if (nestedRouteName === 'ReportDetail' || nestedRouteName === 'CreateReport') {
+    return null;
+  }
+
   const tabs = [
     { name: 'Home', icon: 'home-outline', activeIcon: 'home', label: 'Home' },
     { name: 'Map', icon: 'compass-outline', activeIcon: 'compass', label: 'Explore' },
@@ -63,53 +71,68 @@ function CustomTabBar({ state, descriptors, navigation }) {
   ];
 
   return (
-    <View style={[tabStyles.container, {
-      bottom: insets.bottom + 12,
-      left: 20 + insets.left,
-      right: 20 + insets.right,
-    }]}>
-      <View style={[tabStyles.dock, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {tabs.map((tab) => {
-          if (tab.isCenter) {
-            return (
-              <TouchableOpacity
-                key="center-fab"
-                style={[tabStyles.centerBtn, { borderColor: colors.surface }]}
-                onPress={() => navigation.navigate('CreateReport')}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="add" size={28} color="#FFFFFF" />
-              </TouchableOpacity>
-            );
-          }
-
-          const routeIndex = state.routes.findIndex(r => r.name === tab.name);
-          const isFocused = state.index === routeIndex;
-
+    <View
+      style={[
+        tabStyles.bar,
+        {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          paddingBottom: Math.max(insets.bottom, 10),
+          paddingLeft: Math.max(insets.left, 12),
+          paddingRight: Math.max(insets.right, 12),
+        },
+      ]}
+    >
+      {tabs.map((tab) => {
+        if (tab.isCenter) {
           return (
             <TouchableOpacity
-              key={tab.name}
-              style={tabStyles.tabItem}
-              onPress={() => navigation.navigate(tab.name)}
-              activeOpacity={0.7}
+              key="center-fab"
+              style={[tabStyles.centerBtn, { backgroundColor: colors.primary }]}
+              onPress={() => navigation.navigate('CreateReport')}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Buat laporan baru"
             >
-              <Ionicons
-                name={isFocused ? tab.activeIcon : tab.icon}
-                size={22}
-                color={isFocused ? colors.primary : colors.textMuted}
-              />
-              <Text
-                style={[
-                  tabStyles.tabLabel,
-                  { color: isFocused ? colors.primary : colors.textMuted },
-                ]}
-              >
-                {tab.label}
-              </Text>
+              <Ionicons name="add" size={26} color="#1A1916" />
             </TouchableOpacity>
           );
-        })}
-      </View>
+        }
+
+        const routeIndex = state.routes.findIndex(r => r.name === tab.name);
+        const isFocused = state.index === routeIndex;
+
+        return (
+          <TouchableOpacity
+            key={tab.name}
+            style={tabStyles.tabItem}
+            onPress={() => navigation.navigate(tab.name)}
+            activeOpacity={0.7}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isFocused }}
+            accessibilityLabel={tab.label}
+          >
+            <Ionicons
+              name={isFocused ? tab.activeIcon : tab.icon}
+              size={22}
+              color={isFocused ? colors.textPrimary : colors.textMuted}
+            />
+            <Text
+              style={[
+                tabStyles.tabLabel,
+                {
+                  color: isFocused ? colors.textPrimary : colors.textMuted,
+                  fontFamily: isFocused
+                    ? TYPOGRAPHY.fontFamily.semiBold
+                    : TYPOGRAPHY.fontFamily.medium,
+                },
+              ]}
+            >
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
     </View>
   );
 }
@@ -148,11 +171,13 @@ export default function AppNavigator() {
   if (loading) {
     return (
       <View style={[styles.loading, { backgroundColor: colors.background }]}>
-        <LinearGradient colors={[colors.headerBackground, colors.background]} style={StyleSheet.absoluteFillObject} />
-        <View style={[styles.loadingLogo, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-          <Text style={styles.loadingLogoText}>J</Text>
-        </View>
-        <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
+        <Image
+          source={APP_LOGO}
+          style={styles.loadingLogo}
+          resizeMode="contain"
+          accessibilityLabel="Logo JejaKampus"
+        />
+        <ActivityIndicator color={colors.textPrimary} style={{ marginTop: 20 }} />
       </View>
     );
   }
@@ -183,32 +208,22 @@ export default function AppNavigator() {
 
 const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background },
-  loadingLogo: { width: 80, height: 80, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.surfaceElevated, borderWidth: 1, borderColor: COLORS.border },
-  loadingLogoText: { fontFamily: TYPOGRAPHY.fontFamily.bold, fontSize: 36, color: COLORS.primary },
+  loadingLogo: { width: 76, height: 76 },
 });
 
 const tabStyles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-  },
-  dock: {
+  bar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: COLORS.surface,
-    borderRadius: 32,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 8,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 8,
   },
   tabItem: {
     flex: 1,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4,
@@ -216,22 +231,15 @@ const tabStyles = StyleSheet.create({
   },
   tabLabel: {
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: 10,
+    fontSize: 11,
   },
   centerBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -24,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 6,
-    borderWidth: 3,
-    borderColor: COLORS.surface,
+    marginHorizontal: 8,
   },
 });

@@ -15,11 +15,15 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, parseAuthError } from '../../context/AuthContext';
+import { useAppState } from '../../context/AppStateContext';
 import { useNetwork } from '../../context/NetworkContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
+const APP_LOGO = require('../../../assets/logo.png');
+
 export default function LoginScreen({ navigation, route }) {
   const { login, loginAsDemo } = useAuth();
+  const { colors } = useAppState();
   const { checkNow } = useNetwork();
   const [email, setEmail] = useState(route?.params?.prefillEmail || '');
   const [password, setPassword] = useState('');
@@ -53,43 +57,39 @@ export default function LoginScreen({ navigation, route }) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background }]}
     >
-      <LinearGradient
-        colors={[COLORS.headerBackground, COLORS.background]}
-        style={StyleSheet.absoluteFillObject}
-      />
-
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Logo — text mark, not a generated icon (R-23) */}
         <View style={styles.logoArea}>
-          <View style={styles.logoMark}>
-            <Text style={styles.logoLetter}>J</Text>
-          </View>
-          <Text style={styles.appName}>JejaKampus</Text>
-          <Text style={styles.tagline}>Temukan yang Hilang, Kembalikan yang Tersesat</Text>
+          <Image
+            source={APP_LOGO}
+            style={styles.logoImage}
+            resizeMode="contain"
+            accessibilityLabel="Logo JejaKampus"
+          />
+          <Text style={[styles.appName, { color: colors.textPrimary }]}>JejaKampus</Text>
+          <Text style={[styles.tagline, { color: colors.textSecondary }]}>Temukan yang Hilang, Kembalikan yang Tersesat</Text>
         </View>
 
-        {/* Card */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Masuk ke Akun</Text>
-          <Text style={styles.cardSubtitle}>Gunakan email UMM Anda</Text>
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.textPrimary }]}>Masuk ke Akun</Text>
+          <Text style={[styles.cardSubtitle, { color: colors.textSecondary }]}>Gunakan email UMM Anda</Text>
 
           {error ? (
-            <View style={styles.errorBox}>
-              <Ionicons name="alert-circle" size={16} color={COLORS.lost} />
-              <Text style={styles.errorText}>{error}</Text>
+            <View style={[styles.errorBox, { backgroundColor: colors.tintLost, borderColor: colors.lost }]}>
+              <Ionicons name="alert-circle" size={16} color={colors.lostText} />
+              <Text style={[styles.errorText, { color: colors.lostText }]}>{error}</Text>
             </View>
           ) : null}
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Email</Text>
-            <View style={styles.inputWrapper}>
-              <Ionicons name="mail-outline" size={20} color={COLORS.textSecondary} style={styles.inputIcon} />
+            <Text style={[styles.label, { color: colors.textSecondary }]}>Email</Text>
+            <View style={[styles.inputWrapper, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+              <Ionicons name="mail-outline" size={20} color={colors.textSecondary} style={styles.inputIcon} />
               <TextInput
-                style={styles.input}
+                style={[styles.input, { color: colors.textPrimary }]}
                 placeholder="email@umm.ac.id"
-                placeholderTextColor={COLORS.textMuted}
+                placeholderTextColor={colors.textMuted}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -99,51 +99,52 @@ export default function LoginScreen({ navigation, route }) {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Password</Text>
-            <View style={styles.inputWrapper}>
-              <Ionicons name="lock-closed-outline" size={20} color={COLORS.textSecondary} style={styles.inputIcon} />
+            <Text style={[styles.label, { color: colors.textSecondary }]}>Password</Text>
+            <View style={[styles.inputWrapper, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+              <Ionicons name="lock-closed-outline" size={20} color={colors.textSecondary} style={styles.inputIcon} />
               <TextInput
-                style={styles.input}
-                placeholder="••••••••"
-                placeholderTextColor={COLORS.textMuted}
+                style={[styles.input, { color: colors.textPrimary }]}
+                placeholder="Masukkan password"
+                placeholderTextColor={colors.textMuted}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
               />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+              <TouchableOpacity
+                onPress={() => setShowPassword(!showPassword)}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              >
                 <Ionicons
                   name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                   size={20}
-                  color={COLORS.textSecondary}
+                  color={colors.textSecondary}
                 />
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Dead control removed (R-26): no forgot-password flow exists */}
-
           <TouchableOpacity
-            style={styles.loginBtn}
+            style={[styles.loginBtn, { backgroundColor: colors.primary }]}
             onPress={handleLogin}
             disabled={loading}
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="white" />
+              <ActivityIndicator color="#1A1916" />
             ) : (
               <Text style={styles.loginBtnText}>Masuk</Text>
             )}
           </TouchableOpacity>
 
-          {/* Opsi alternatif jika terjadi kendala jaringan/server */}
           {error && (error.includes('server') || error.includes('host') || error.includes('jaringan') || error.includes('internet')) ? (
             <TouchableOpacity
-              style={styles.demoBtn}
+              style={[styles.demoBtn, { backgroundColor: colors.tintWarm, borderColor: colors.primary }]}
               onPress={() => loginAsDemo(email || 'mahasiswa@umm.ac.id')}
               activeOpacity={0.8}
             >
-              <Ionicons name="sparkles-outline" size={16} color={COLORS.primary} />
-              <Text style={styles.demoBtnText}>Masuk Mode Demo (Offline)</Text>
+              <Ionicons name="offline-pin" size={16} color={colors.heroCardText} />
+              <Text style={[styles.demoBtnText, { color: colors.heroCardText }]}>Masuk Mode Demo (Offline)</Text>
             </TouchableOpacity>
           ) : null}
 
@@ -151,13 +152,13 @@ export default function LoginScreen({ navigation, route }) {
             style={styles.registerBtn}
             onPress={() => navigation.navigate('Register')}
           >
-            <Text style={styles.registerText}>
-              Belum punya akun? <Text style={styles.registerLink}>Daftar Sekarang</Text>
+            <Text style={[styles.registerText, { color: colors.textSecondary }]}>
+              Belum punya akun? <Text style={[styles.registerLink, { color: colors.primaryDark }]}>Daftar Sekarang</Text>
             </Text>
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.footer}>Khusus sivitas akademika UMM 🎓</Text>
+        <Text style={[styles.footer, { color: colors.textMuted }]}>Khusus sivitas akademika UMM</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -167,21 +168,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   scroll: { flexGrow: 1, paddingHorizontal: SPACING.base, paddingTop: 60, paddingBottom: 40 },
   logoArea: { alignItems: 'center', marginBottom: SPACING['2xl'] },
-  logoMark: {
-    width: 64,
-    height: 64,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceElevated,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoImage: {
+    width: 84,
+    height: 84,
     marginBottom: SPACING.md,
-  },
-  logoLetter: {
-    fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: 28,
-    color: COLORS.primary,
   },
   appName: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,
@@ -256,7 +246,7 @@ const styles = StyleSheet.create({
   loginBtnText: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
     fontSize: TYPOGRAPHY.sizes.base,
-    color: 'white',
+    color: '#1A1916',
   },
   demoBtn: {
     flexDirection: 'row',

@@ -189,7 +189,7 @@ const request = async (method, url, body = null, extraHeaders = {}, retries = 2)
  */
 export const apiGet = (table, params = {}) => {
   const url = buildUrl(table, { select: '*', ...params });
-  return request('GET', url);
+  return request('GET', url, null, { 'Cache-Control': 'no-cache', Pragma: 'no-cache' });
 };
 
 /**

@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity, Image,
   ActivityIndicator, RefreshControl, Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -18,19 +19,20 @@ dayjs.locale('id');
 
 export default function FoundPhotosScreen({ navigation }) {
   const { isOnline } = useNetwork();
-  const { colors } = useAppState();
+  const { colors, reportsVersion } = useAppState();
   const insets = useSafeAreaInsets();
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
+  const hasMountedRef = useRef(false);
 
-  const fetchPhotos = useCallback(async () => {
-    setError(null);
+  const fetchPhotos = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setError(null);
     const { data, error: fetchError } = await getReports({ type: 'found', limit: 100 });
 
     if (fetchError) {
-      setError(fetchError.message || 'Gagal memuat foto temuan.');
+      if (!silent) setError(fetchError.message || 'Gagal memuat foto temuan.');
     } else {
       const withPhotos = (data || [])
         .filter(report => report.images?.length > 0)
@@ -41,6 +43,7 @@ export default function FoundPhotosScreen({ navigation }) {
           photoCount: report.images.length,
         }));
       setPhotos(withPhotos);
+      setError(null);
     }
 
     setLoading(false);
@@ -49,7 +52,22 @@ export default function FoundPhotosScreen({ navigation }) {
 
   useEffect(() => {
     fetchPhotos();
+    hasMountedRef.current = true;
   }, [fetchPhotos]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (hasMountedRef.current) {
+        fetchPhotos({ silent: true });
+      }
+    }, [fetchPhotos])
+  );
+
+  useEffect(() => {
+    if (reportsVersion > 0) {
+      fetchPhotos({ silent: true });
+    }
+  }, [reportsVersion, fetchPhotos]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -114,12 +132,12 @@ export default function FoundPhotosScreen({ navigation }) {
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>{photos.length} foto dari laporan temuan</Text>
         </View>
         <TouchableOpacity
-          style={styles.addBtn}
+          style={[styles.addBtn, { backgroundColor: colors.primary }]}
           onPress={() => navigation.navigate('CreateReport', { type: 'found' })}
           accessibilityRole="button"
           accessibilityLabel="Buat laporan temuan"
         >
-          <Ionicons name="add" size={22} color={colors.textPrimary} />
+          <Ionicons name="add" size={22} color="#1A1916" />
         </TouchableOpacity>
       </View>
 
@@ -144,35 +162,35 @@ export default function FoundPhotosScreen({ navigation }) {
               <Ionicons
                 name={isOnline ? 'cloud-offline-outline' : 'wifi-outline'}
                 size={48}
-                color={COLORS.textMuted}
+                color={colors.textMuted}
               />
-              <Text style={styles.emptyTitle}>
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>
                 {isOnline ? 'Gagal memuat foto temuan' : 'Tidak ada koneksi'}
               </Text>
-              <Text style={styles.emptySubtitle}>{error}</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>{error}</Text>
               <TouchableOpacity
-                style={styles.retryBtn}
+                style={[styles.retryBtn, { backgroundColor: colors.primary }]}
                 onPress={() => { setLoading(true); fetchPhotos(); }}
                 disabled={!isOnline}
                 accessibilityRole="button"
               >
-                <Text style={styles.retryText}>Coba Lagi</Text>
+                <Text style={[styles.retryText, { color: '#1A1916' }]}>Coba Lagi</Text>
               </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.empty}>
-              <Ionicons name="images-outline" size={48} color={COLORS.textMuted} />
-              <Text style={styles.emptyTitle}>Belum ada foto temuan</Text>
-              <Text style={styles.emptySubtitle}>
+              <Ionicons name="images-outline" size={48} color={colors.textMuted} />
+              <Text style={[styles.emptyTitle, { color: colors.textPrimary }]}>Belum ada foto temuan</Text>
+              <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
                 Foto barang temuan akan muncul di sini setelah ada laporan dengan foto.
               </Text>
               <TouchableOpacity
-                style={styles.createBtn}
+                style={[styles.createBtn, { backgroundColor: colors.primary }]}
                 onPress={() => navigation.navigate('CreateReport', { type: 'found' })}
                 accessibilityRole="button"
               >
-                <Ionicons name="add" size={18} color={COLORS.textPrimary} />
-                <Text style={styles.createText}>Buat Laporan Temuan</Text>
+                <Ionicons name="add" size={18} color="#1A1916" />
+                <Text style={[styles.createText, { color: '#1A1916' }]}>Buat Laporan Temuan</Text>
               </TouchableOpacity>
             </View>
           )

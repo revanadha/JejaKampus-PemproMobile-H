@@ -3,65 +3,95 @@ import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   TextInput, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppState } from '../../context/AppStateContext';
+import { TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
-function Header({ title, onBack }) {
-  return (
-    <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.header}>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-        <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={{ width: 40 }} />
-    </LinearGradient>
-  );
-}
-
-function SectionTitle({ label }) {
-  return <Text style={styles.sectionLabel}>{label}</Text>;
-}
-
-function ActionRow({ icon, iconColor, bgColor, label, desc, onPress, last, danger }) {
+function ActionRow({ icon, label, desc, onPress, last, danger, colors }) {
   return (
     <TouchableOpacity
-      style={[styles.row, !last && styles.rowBorder]}
+      style={[
+        styles.row,
+        !last && { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+      ]}
       onPress={onPress}
-      activeOpacity={0.7}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={label}
     >
-      <View style={[styles.rowIcon, { backgroundColor: bgColor }]}>
-        <Ionicons name={icon} size={18} color={iconColor} />
+      <View
+        style={[
+          styles.rowIcon,
+          { backgroundColor: danger ? colors.tintLost : colors.surfaceElevated },
+        ]}
+      >
+        <Ionicons
+          name={icon}
+          size={18}
+          color={danger ? colors.lostText : colors.textPrimary}
+        />
       </View>
       <View style={styles.rowContent}>
-        <Text style={[styles.rowLabel, danger && { color: COLORS.lost }]}>{label}</Text>
-        {desc && <Text style={styles.rowDesc}>{desc}</Text>}
+        <Text
+          style={[
+            styles.rowLabel,
+            { color: danger ? colors.lostText : colors.textPrimary },
+          ]}
+        >
+          {label}
+        </Text>
+        {desc ? (
+          <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>{desc}</Text>
+        ) : null}
       </View>
-      <Ionicons name="chevron-forward" size={16} color={COLORS.textMuted} />
+      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
     </TouchableOpacity>
   );
 }
 
-function PasswordField({ label, value, onChangeText, placeholder }) {
+function PasswordField({ label, value, onChangeText, placeholder, colors }) {
   const [show, setShow] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.inputGroup}>
-      <Text style={styles.inputLabel}>{label}</Text>
-      <View style={[styles.inputWrapper, focused && styles.inputWrapperFocused]}>
-        <Ionicons name="lock-closed-outline" size={18} color={focused ? COLORS.primary : COLORS.textMuted} style={styles.inputIcon} />
+      <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <View
+        style={[
+          styles.inputWrapper,
+          {
+            backgroundColor: colors.surfaceElevated,
+            borderColor: focused ? colors.primary : colors.border,
+          },
+        ]}
+      >
+        <Ionicons
+          name="lock-closed-outline"
+          size={18}
+          color={focused ? colors.primary : colors.textMuted}
+          style={styles.inputIcon}
+        />
         <TextInput
-          style={styles.input}
+          style={[styles.input, { color: colors.textPrimary }]}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={colors.textMuted}
           secureTextEntry={!show}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
-        <TouchableOpacity onPress={() => setShow(!show)}>
-          <Ionicons name={show ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.textMuted} />
+        <TouchableOpacity
+          style={styles.eyeBtn}
+          onPress={() => setShow((prev) => !prev)}
+          accessibilityRole="button"
+          accessibilityLabel={show ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+        >
+          <Ionicons
+            name={show ? 'eye-off-outline' : 'eye-outline'}
+            size={18}
+            color={colors.textSecondary}
+          />
         </TouchableOpacity>
       </View>
     </View>
@@ -69,6 +99,8 @@ function PasswordField({ label, value, onChangeText, placeholder }) {
 }
 
 export default function PrivacySecurityScreen({ navigation }) {
+  const { colors } = useAppState();
+  const insets = useSafeAreaInsets();
   const [oldPass, setOldPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
@@ -76,117 +108,162 @@ export default function PrivacySecurityScreen({ navigation }) {
 
   const passwordStrength = () => {
     if (newPass.length === 0) return null;
-    if (newPass.length < 6) return { label: 'Lemah', color: COLORS.lost, width: '25%' };
-    if (newPass.length < 10 || !/[A-Z]/.test(newPass)) return { label: 'Sedang', color: COLORS.pending, width: '55%' };
-    return { label: 'Kuat', color: COLORS.found, width: '100%' };
+    if (newPass.length < 6) return { label: 'Lemah', color: colors.lost, width: '25%' };
+    if (newPass.length < 10 || !/[A-Z]/.test(newPass)) return { label: 'Sedang', color: colors.primary, width: '55%' };
+    return { label: 'Kuat', color: colors.found, width: '100%' };
   };
   const strength = passwordStrength();
 
   const handleChangePassword = async () => {
     if (!oldPass || !newPass || !confirmPass) {
-      Alert.alert('Lengkapi semua field password');
+      Alert.alert('Lengkapi Data', 'Isi semua kolom password terlebih dahulu.');
       return;
     }
     if (newPass !== confirmPass) {
-      Alert.alert('Password baru tidak cocok');
+      Alert.alert('Tidak Cocok', 'Password baru dan konfirmasi tidak sama.');
       return;
     }
     if (newPass.length < 6) {
-      Alert.alert('Password minimal 6 karakter');
+      Alert.alert('Password Terlalu Pendek', 'Password minimal 6 karakter.');
       return;
     }
     setSaving(true);
-    await new Promise(r => setTimeout(r, 1000));
+    await new Promise((r) => setTimeout(r, 800));
     setSaving(false);
-    Alert.alert('✅ Berhasil', 'Password berhasil diubah.');
-    setOldPass(''); setNewPass(''); setConfirmPass('');
+    Alert.alert('Berhasil', 'Password berhasil diubah.');
+    setOldPass('');
+    setNewPass('');
+    setConfirmPass('');
   };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.container}>
-        <Header title="Privasi & Keamanan" onBack={() => navigation.goBack()} />
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.header,
+            {
+              paddingTop: Math.max(insets.top + 10, 44),
+              backgroundColor: colors.background,
+            },
+          ]}
+        >
+          <TouchableOpacity
+            style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali"
+          >
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Privasi & Keamanan</Text>
+          <View style={{ width: 44 }} />
+        </View>
 
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 32, 48) }}
+        >
           {/* Status Keamanan */}
-          <View style={styles.statusCard}>
-            <LinearGradient colors={[COLORS.found + '20', COLORS.foundDark + '10']} style={styles.statusInner}>
-              <View style={styles.statusIcon}>
-                <LinearGradient colors={[COLORS.found, COLORS.foundDark]} style={styles.statusIconGradient}>
-                  <Ionicons name="shield-checkmark" size={28} color="white" />
-                </LinearGradient>
-              </View>
-              <View>
-                <Text style={styles.statusTitle}>Akun Terlindungi</Text>
-                <Text style={styles.statusDesc}>Sesi tersimpan secara terenkripsi</Text>
-              </View>
-            </LinearGradient>
+          <View style={[styles.statusCard, { backgroundColor: colors.tintFound }]}>
+            <View style={[styles.statusIcon, { backgroundColor: colors.surface }]}>
+              <Ionicons name="shield-checkmark-outline" size={24} color={colors.foundText} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.statusTitle, { color: colors.foundText }]}>Akun Terlindungi</Text>
+              <Text style={[styles.statusDesc, { color: colors.textPrimary }]}>
+                Sesi login tersimpan secara aman di perangkat ini.
+              </Text>
+            </View>
           </View>
 
           {/* Ganti Password */}
-          <SectionTitle label="UBAH PASSWORD" />
-          <View style={styles.card}>
-            <PasswordField label="Password Saat Ini" value={oldPass} onChangeText={setOldPass} placeholder="••••••••" />
-            <PasswordField label="Password Baru" value={newPass} onChangeText={setNewPass} placeholder="Minimal 6 karakter" />
+          <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>UBAH PASSWORD</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <PasswordField
+              label="Password Saat Ini"
+              value={oldPass}
+              onChangeText={setOldPass}
+              placeholder="Masukkan password saat ini"
+              colors={colors}
+            />
+            <PasswordField
+              label="Password Baru"
+              value={newPass}
+              onChangeText={setNewPass}
+              placeholder="Minimal 6 karakter"
+              colors={colors}
+            />
 
-            {/* Strength Bar */}
-            {strength && (
+            {strength ? (
               <View style={styles.strengthWrap}>
-                <View style={styles.strengthBar}>
+                <View style={[styles.strengthBar, { backgroundColor: colors.border }]}>
                   <View style={[styles.strengthFill, { width: strength.width, backgroundColor: strength.color }]} />
                 </View>
                 <Text style={[styles.strengthLabel, { color: strength.color }]}>{strength.label}</Text>
               </View>
-            )}
+            ) : null}
 
-            <PasswordField label="Konfirmasi Password Baru" value={confirmPass} onChangeText={setConfirmPass} placeholder="Ulangi password baru" />
+            <PasswordField
+              label="Konfirmasi Password Baru"
+              value={confirmPass}
+              onChangeText={setConfirmPass}
+              placeholder="Ulangi password baru"
+              colors={colors}
+            />
 
-            <TouchableOpacity onPress={handleChangePassword} disabled={saving} activeOpacity={0.85} style={{ marginTop: SPACING.sm, marginBottom: SPACING.sm }}>
-              <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.applyBtn}
-                start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-                <Ionicons name="key-outline" size={18} color="white" />
-                <Text style={styles.applyBtnText}>{saving ? 'Menyimpan...' : 'Ubah Password'}</Text>
-              </LinearGradient>
+            <TouchableOpacity
+              style={[styles.applyBtn, { backgroundColor: colors.primary }]}
+              onPress={handleChangePassword}
+              disabled={saving}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Ubah Password"
+            >
+              <Ionicons name="key-outline" size={18} color="#1A1916" />
+              <Text style={styles.applyBtnText}>{saving ? 'Menyimpan...' : 'Ubah Password'}</Text>
             </TouchableOpacity>
           </View>
 
-          {/* Sesi & Privasi */}
-          <SectionTitle label="PRIVASI AKUN" />
-          <View style={styles.menuCard}>
-            <ActionRow icon="eye-off-outline" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
+          {/* Privasi Akun */}
+          <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>PRIVASI AKUN</Text>
+          <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ActionRow
+              icon="eye-off-outline"
               label="Visibilitas Profil"
               desc="Hanya sivitas UMM yang dapat melihat profilmu"
-              onPress={() => Alert.alert('Visibilitas Profil', 'Saat ini profilmu hanya terlihat oleh pengguna terdaftar JejaKampus.')} />
-            <ActionRow icon="location-outline" iconColor={COLORS.accent} bgColor={COLORS.accent + '20'}
+              onPress={() => Alert.alert('Visibilitas Profil', 'Profilmu hanya terlihat oleh pengguna terdaftar JejaKampus.')}
+              colors={colors}
+            />
+            <ActionRow
+              icon="location-outline"
               label="Data Lokasi"
-              desc="Kelola izin lokasi untuk fitur peta"
-              onPress={() => Alert.alert('Data Lokasi', 'Lokasi hanya digunakan untuk menampilkan titik laporan di peta.')} />
-            <ActionRow icon="time-outline" iconColor="#FF9F0A" bgColor="#FF9F0A20"
-              label="Riwayat Aktivitas"
-              desc="Lihat semua aktivitas akunmu"
-              onPress={() => Alert.alert('Segera Hadir', 'Fitur riwayat aktivitas sedang dalam pengembangan.')} last />
+              desc="Lokasi hanya digunakan untuk titik laporan di peta"
+              onPress={() => Alert.alert('Data Lokasi', 'Lokasi hanya digunakan untuk menampilkan titik laporan di peta.')}
+              last
+              colors={colors}
+            />
           </View>
 
           {/* Zona Berbahaya */}
-          <SectionTitle label="ZONA BERBAHAYA" />
-          <View style={styles.menuCard}>
-            <ActionRow icon="log-out-outline" iconColor={COLORS.lost} bgColor={COLORS.lost + '15'}
-              label="Keluar dari Semua Perangkat"
-              desc="Hapus semua sesi aktif"
-              onPress={() => Alert.alert('Konfirmasi', 'Kamu akan dikeluarkan dari semua perangkat. Lanjutkan?', [
-                { text: 'Batal', style: 'cancel' },
-                { text: 'Keluar', style: 'destructive', onPress: () => {} },
-              ])}
-              danger />
-            <ActionRow icon="trash-outline" iconColor={COLORS.lost} bgColor={COLORS.lost + '15'}
+          <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>ZONA BERBAHAYA</Text>
+          <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <ActionRow
+              icon="trash-outline"
               label="Hapus Akun"
-              desc="Tindakan ini tidak dapat dibatalkan"
-              onPress={() => Alert.alert('Hapus Akun', 'Seluruh data, laporan, dan riwayat chatmu akan dihapus permanen. Hubungi admin UMM untuk melanjutkan.', [
-                { text: 'Batal', style: 'cancel' },
-              ])}
-              danger last />
+              desc="Hubungi admin UMM untuk penghapusan permanen"
+              onPress={() =>
+                Alert.alert(
+                  'Hapus Akun',
+                  'Seluruh data, laporan, dan riwayat chatmu akan dihapus permanen. Hubungi admin UMM untuk melanjutkan.',
+                  [{ text: 'Tutup', style: 'cancel' }]
+                )
+              }
+              danger
+              last
+              colors={colors}
+            />
           </View>
-
         </ScrollView>
       </View>
     </KeyboardAvoidingView>
@@ -194,88 +271,158 @@ export default function PrivacySecurityScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 55, paddingBottom: SPACING.md, paddingHorizontal: SPACING.base,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: SPACING.md,
+    paddingHorizontal: SPACING.base,
   },
   backBtn: {
-    width: 40, height: 40, borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceElevated,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: COLORS.border,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   headerTitle: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.lg,
   },
 
-  statusCard: { padding: SPACING.base, paddingTop: SPACING.lg },
-  statusInner: {
-    flexDirection: 'row', alignItems: 'center', gap: SPACING.md,
-    padding: SPACING.base, borderRadius: RADIUS.xl,
-    borderWidth: 1, borderColor: COLORS.found + '30',
+  statusCard: {
+    marginHorizontal: SPACING.base,
+    marginTop: SPACING.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    padding: SPACING.base,
+    borderRadius: 20,
   },
-  statusIcon: { width: 56, height: 56, borderRadius: 16, overflow: 'hidden' },
-  statusIconGradient: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  statusTitle: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.md, color: COLORS.textPrimary },
-  statusDesc: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary, marginTop: 2 },
+  statusIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: TYPOGRAPHY.sizes.md,
+  },
+  statusDesc: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    marginTop: 2,
+    lineHeight: 19,
+  },
 
   sectionLabel: {
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textMuted, letterSpacing: 1,
-    marginTop: SPACING.xl, marginBottom: SPACING.sm,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    letterSpacing: 0.8,
+    marginTop: SPACING.xl,
+    marginBottom: SPACING.sm,
     marginLeft: SPACING.base + 4,
   },
   card: {
     marginHorizontal: SPACING.base,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-    paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm,
+    borderRadius: 18,
+    borderWidth: 1,
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.md,
   },
   menuCard: {
     marginHorizontal: SPACING.base,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
+    borderRadius: 18,
+    borderWidth: 1,
     overflow: 'hidden',
   },
 
   inputGroup: { paddingVertical: SPACING.sm },
   inputLabel: {
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary, marginBottom: 6,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    marginBottom: 6,
   },
   inputWrapper: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: COLORS.surfaceElevated,
-    borderRadius: RADIUS.lg, borderWidth: 1,
-    borderColor: COLORS.border, paddingHorizontal: SPACING.md, height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    paddingLeft: SPACING.md,
+    height: 48,
   },
-  inputWrapperFocused: { borderColor: COLORS.primary, backgroundColor: COLORS.primary + '08' },
   inputIcon: { marginRight: SPACING.sm },
   input: {
-    flex: 1, color: COLORS.textPrimary,
-    fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.base,
+    flex: 1,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.base,
+  },
+  eyeBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
-  strengthWrap: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, marginTop: 6, marginBottom: 2 },
-  strengthBar: { flex: 1, height: 4, backgroundColor: COLORS.border, borderRadius: 2, overflow: 'hidden' },
-  strengthFill: { height: '100%', borderRadius: 2 },
+  strengthWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  strengthBar: {
+    flex: 1,
+    height: 5,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  strengthFill: { height: '100%', borderRadius: 3 },
   strengthLabel: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.xs },
 
   applyBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: SPACING.sm, paddingVertical: 13, borderRadius: RADIUS.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.sm,
+    minHeight: 48,
+    borderRadius: RADIUS.lg,
+    marginTop: SPACING.md,
   },
-  applyBtnText: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.base, color: 'white' },
+  applyBtnText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.base,
+    color: '#1A1916',
+  },
 
   row: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: SPACING.base, paddingVertical: SPACING.md, gap: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.md,
+    gap: SPACING.md,
+    minHeight: 60,
   },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  rowIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   rowContent: { flex: 1 },
-  rowLabel: { fontFamily: TYPOGRAPHY.fontFamily.medium, fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary },
-  rowDesc: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textMuted, marginTop: 2 },
+  rowLabel: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: TYPOGRAPHY.sizes.base,
+  },
+  rowDesc: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    marginTop: 2,
+  },
 });

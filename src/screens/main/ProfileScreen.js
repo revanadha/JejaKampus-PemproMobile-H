@@ -1,15 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  Alert, ActivityIndicator, Animated, Image,
+  Alert, ActivityIndicator, Image,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
 import { useNetwork } from '../../context/NetworkContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 import { getMyReports, deleteReport } from '../../services/reportService';
 import dayjs from 'dayjs';
@@ -17,355 +18,516 @@ import dayjs from 'dayjs';
 const ROLE_LABELS = {
   mahasiswa: 'Mahasiswa',
   dosen: 'Dosen',
-  karyawan: 'Karyawan / Staff',
+  karyawan: 'Karyawan',
 };
 
-// ─── Stat Card ───────────────────────────────────────────────────────────────
-function StatCard({ value, label, color, icon }) {
+function MenuItem({ icon, label, subtitle, onPress, last, badge, danger }) {
   const { colors } = useAppState();
   return (
-    <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: color + '40' }]} >
-      <LinearGradient colors={[color + '25', color + '08']} style={styles.statIconWrap}>
-        <Ionicons name={icon} size={18} color={color} />
-      </LinearGradient>
-      <Text style={[styles.statValue, { color }]}>{value}</Text>
-      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{label}</Text>
-    </View>
-  );
-}
-
-// ─── Menu Item ────────────────────────────────────────────────────────────────
-function MenuItem({ icon, iconColor, bgColor, label, subtitle, onPress, last, badge, danger }) {
-  const { colors } = useAppState();
-  const scale = React.useRef(new Animated.Value(1)).current;
-  return (
-    <Animated.View style={{ transform: [{ scale }] }}>
-      <TouchableOpacity
-        style={[styles.menuItem, !last && [styles.menuItemBorder, { borderBottomColor: colors.border }]]}
-        onPress={onPress}
-        onPressIn={() => Animated.spring(scale, { toValue: 0.98, useNativeDriver: true }).start()}
-        onPressOut={() => Animated.spring(scale, { toValue: 1, useNativeDriver: true }).start()}
-        activeOpacity={1}
+    <TouchableOpacity
+      style={[
+        styles.menuItem,
+        !last && [styles.menuItemBorder, { borderBottomColor: colors.borderLight }],
+      ]}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <View
+        style={[
+          styles.menuItemIcon,
+          { backgroundColor: danger ? colors.tintLost : colors.surfaceElevated },
+        ]}
       >
-        <View style={[styles.menuItemIcon, { backgroundColor: bgColor }]}>
-          <Ionicons name={icon} size={18} color={iconColor} />
-        </View>
-        <View style={styles.menuItemInfo}>
-          <Text style={[styles.menuItemText, { color: colors.textPrimary }, danger && { color: colors.lost }]}>{label}</Text>
-          {subtitle && <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>{subtitle}</Text>}
-        </View>
-        <View style={styles.menuItemRight}>
-          {badge && (
-            <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.menuBadge}>
-              <Text style={styles.menuBadgeText}>{badge}</Text>
-            </LinearGradient>
-          )}
-          <Ionicons name="chevron-forward" size={15} color={colors.textMuted} />
-        </View>
-      </TouchableOpacity>
-    </Animated.View>
-  );
-}
-
-// ─── Report Card ─────────────────────────────────────────────────────────────
-function ReportCard({ report, onPress }) {
-  const { colors } = useAppState();
-  const isLost = report.type === 'lost';
-  const isResolved = report.status === 'resolved';
-  const statusColor = isResolved ? colors.found : report.status === 'claimed' ? colors.accent : colors.pending;
-  const statusLabel = isResolved ? 'Selesai' : report.status === 'claimed' ? 'Diklaim' : 'Aktif';
-
-  return (
-    <TouchableOpacity style={[styles.reportCard, { backgroundColor: colors.surface, borderColor: colors.border }]} onPress={onPress} activeOpacity={0.8}>
-      <View style={[styles.reportTypeDot, { backgroundColor: isLost ? colors.lost : colors.found }]} />
-      <View style={styles.reportInfo}>
-        <Text style={[styles.reportTitle, { color: colors.textPrimary }]} numberOfLines={1}>{report.title}</Text>
-        <Text style={[styles.reportMeta, { color: colors.textSecondary }]} numberOfLines={1}>
-          <Ionicons name="location-outline" size={11} /> {report.locationName || 'UMM'}
-          {'  ·  '}
-          {isLost ? '📦 Hilang' : '🔍 Ditemukan'}
-        </Text>
+        <Ionicons
+          name={icon}
+          size={19}
+          color={danger ? colors.lostText : colors.textPrimary}
+        />
       </View>
-      <View style={[styles.statusBadge, { backgroundColor: statusColor + '25', borderColor: statusColor + '50' }]}>
-        <Text style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
+      <View style={styles.menuItemInfo}>
+        <Text
+          style={[
+            styles.menuItemText,
+            { color: danger ? colors.lostText : colors.textPrimary },
+          ]}
+        >
+          {label}
+        </Text>
+        {subtitle ? (
+          <Text style={[styles.menuItemSub, { color: colors.textSecondary }]}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      <View style={styles.menuItemRight}>
+        {badge ? (
+          <View style={[styles.menuBadge, { backgroundColor: colors.primary }]}>
+            <Text style={styles.menuBadgeText}>{badge}</Text>
+          </View>
+        ) : null}
+        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
       </View>
     </TouchableOpacity>
   );
 }
 
-// ─── Main Screen ─────────────────────────────────────────────────────────────
+function ReportCard({ report, onPress, onLongPress, onDelete, deleting }) {
+  const { colors } = useAppState();
+  const isLost = report.type === 'lost';
+  const isResolved = report.status === 'resolved';
+  const badgeBg = isResolved
+    ? colors.tintFound
+    : isLost
+      ? colors.tintLost
+      : colors.tintWarm;
+  const badgeFg = isResolved
+    ? colors.foundText
+    : isLost
+      ? colors.lostText
+      : colors.primaryDark;
+  const statusLabel = isResolved
+    ? 'Selesai'
+    : report.status === 'claimed'
+      ? 'Diklaim'
+      : 'Aktif';
+
+  return (
+    <TouchableOpacity
+      style={[styles.reportCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={`Buka laporan ${report.title}`}
+    >
+      <View style={styles.reportInfo}>
+        <Text style={[styles.reportTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+          {report.title}
+        </Text>
+        <Text style={[styles.reportMeta, { color: colors.textSecondary }]} numberOfLines={1}>
+          {report.locationName || 'Kampus UMM'} · {isLost ? 'Hilang' : 'Ditemukan'}
+        </Text>
+      </View>
+      <View style={[styles.statusBadge, { backgroundColor: badgeBg }]}>
+        <Text style={[styles.statusText, { color: badgeFg }]}>{statusLabel}</Text>
+      </View>
+      <TouchableOpacity
+        style={[styles.deleteReportBtn, { backgroundColor: colors.tintLost }]}
+        onPress={onDelete}
+        disabled={deleting}
+        accessibilityRole="button"
+        accessibilityLabel={`Hapus laporan ${report.title}`}
+      >
+        {deleting ? (
+          <ActivityIndicator size="small" color={colors.lostText} />
+        ) : (
+          <Ionicons name="trash-outline" size={18} color={colors.lostText} />
+        )}
+      </TouchableOpacity>
+    </TouchableOpacity>
+  );
+}
+
 export default function ProfileScreen({ navigation }) {
   const { user, userProfile, logout } = useAuth();
-  const { colors } = useAppState();
+  const { colors, reportsVersion, notifyReportsChanged } = useAppState();
   const { isOnline } = useNetwork();
+  const { unreadCount } = useNotifications();
   const insets = useSafeAreaInsets();
   const [myReports, setMyReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(null);
+  const [showAllReports, setShowAllReports] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const hasMountedRef = useRef(false);
 
-  const fetchMyReports = async () => {
-    if (!user) return;
-    setFetchError(null);
-    // GET dengan access token otomatis dari reportService
+  const fetchMyReports = useCallback(async ({ silent = false } = {}) => {
+    if (!user?.id) {
+      setLoading(false);
+      return;
+    }
+    if (!silent) setFetchError(null);
     const { data, error } = await getMyReports(user.id);
     if (error) {
-      setFetchError(error.message || 'Gagal memuat laporan.');
+      if (!silent) setFetchError(error.message || 'Gagal memuat laporan.');
     } else if (data) {
-      const mappedData = data.map(d => ({
-        ...d,
-        locationName: d.location_name,
-      }));
-      setMyReports(mappedData);
+      setMyReports(
+        data.map((d) => ({
+          ...d,
+          locationName: d.location_name,
+        }))
+      );
+      setFetchError(null);
     }
     setLoading(false);
-  };
+  }, [user?.id]);
 
   useEffect(() => {
-    if (!user) { setLoading(false); return; }
-    
-    fetchMyReports();
+    if (!user?.id) {
+      setLoading(false);
+      return undefined;
+    }
 
-    const channel = supabase.channel('public:reports_profile')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports', filter: `author_id=eq.${user.id}` }, () => {
-         fetchMyReports();
+    fetchMyReports();
+    hasMountedRef.current = true;
+
+    const channel = supabase
+      .channel(`public:reports_profile_${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, (payload) => {
+        if (payload?.eventType === 'DELETE' && payload?.old?.id) {
+          setMyReports((prev) => prev.filter((r) => r.id !== payload.old.id));
+        }
+        fetchMyReports({ silent: true });
       })
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [user]);
+  }, [user?.id, fetchMyReports]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (hasMountedRef.current && user?.id) {
+        fetchMyReports({ silent: true });
+      }
+    }, [user?.id, fetchMyReports])
+  );
+
+  useEffect(() => {
+    if (reportsVersion > 0 && user?.id) {
+      fetchMyReports({ silent: true });
+    }
+  }, [reportsVersion, user?.id, fetchMyReports]);
 
   const handleLogout = () => {
-    Alert.alert('Keluar', 'Apakah kamu yakin ingin keluar?', [
+    Alert.alert('Keluar', 'Apakah kamu yakin ingin keluar dari akun ini?', [
       { text: 'Batal', style: 'cancel' },
       { text: 'Keluar', style: 'destructive', onPress: logout },
     ]);
   };
 
-  // DELETE: hapus laporan dengan konfirmasi
-  const handleDeleteReport = (reportId, title) => {
-    if (!isOnline) {
-      Alert.alert('Tidak Ada Koneksi', 'Anda sedang offline. Hubungkan ke internet untuk menghapus laporan.');
-      return;
-    }
-    Alert.alert(
-      'Hapus Laporan',
-      `Apakah kamu yakin ingin menghapus laporan "${title}"?`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Hapus',
-          style: 'destructive',
-          onPress: async () => {
-            const { error } = await deleteReport(reportId);
-            if (error) {
-              Alert.alert('Gagal', error.message || 'Tidak dapat menghapus laporan.');
-            } else {
-              setMyReports(prev => prev.filter(r => r.id !== reportId));
-            }
+  const handleDeleteReport = useCallback(
+    (reportId, title) => {
+      if (deletingId) return;
+      if (!isOnline) {
+        Alert.alert('Tidak Ada Koneksi', 'Hubungkan ke internet untuk menghapus laporan.');
+        return;
+      }
+      Alert.alert(
+        'Hapus Permanen',
+        `Laporan "${title}" akan dihapus permanen dari database. Lanjutkan?`,
+        [
+          { text: 'Batal', style: 'cancel' },
+          {
+            text: 'Hapus',
+            style: 'destructive',
+            onPress: async () => {
+              setDeletingId(reportId);
+              try {
+                const { error } = await deleteReport(reportId);
+                if (error) {
+                  Alert.alert('Gagal Menghapus', error.message || 'Tidak dapat menghapus laporan.');
+                } else {
+                  setMyReports((prev) => prev.filter((r) => r.id !== reportId));
+                  notifyReportsChanged();
+                }
+              } catch (e) {
+                Alert.alert('Gagal Menghapus', e?.message || 'Tidak dapat menghapus laporan.');
+              } finally {
+                setDeletingId(null);
+              }
+            },
           },
-        },
-      ]
-    );
-  };
+        ]
+      );
+    },
+    [deletingId, isOnline, notifyReportsChanged]
+  );
 
-  const lostCount = myReports.filter(r => r.type === 'lost').length;
-  const foundCount = myReports.filter(r => r.type === 'found').length;
-  const resolvedCount = myReports.filter(r => r.status === 'resolved').length;
-  const initial = (userProfile?.display_name?.[0] || '?').toUpperCase();
+  const lostCount = myReports.filter((r) => r.type === 'lost').length;
+  const foundCount = myReports.filter((r) => r.type === 'found').length;
+  const resolvedCount = myReports.filter((r) => r.status === 'resolved').length;
+  const initial = (userProfile?.display_name?.[0] || 'P').toUpperCase();
   const joinDate = userProfile?.created_at
     ? dayjs(userProfile.created_at).format('MMM YYYY')
-    : 'UMM';
+    : null;
+  const metaParts = [
+    `${ROLE_LABELS[userProfile?.role] || 'Mahasiswa'} UMM`,
+    userProfile?.prodi,
+    userProfile?.nim,
+  ].filter(Boolean);
+  const unreadBadge =
+    unreadCount > 0 ? String(unreadCount > 99 ? '99+' : unreadCount) : null;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
-
-        {/* ── Profile Header ─────────────────────────────── */}
-        <LinearGradient
-          colors={[colors.headerBackground, colors.background]}
-          style={[styles.profileHeader, { paddingTop: Math.max(insets.top + 12, 44) }]}
-        >
-          {/* Edit button */}
-          <TouchableOpacity
-            style={[
-              styles.editHeaderBtn,
-              {
-                top: Math.max(insets.top + 12, 44),
-                backgroundColor: colors.surfaceElevated,
-                borderColor: colors.border,
-              },
-            ]}
-            onPress={() => navigation.navigate('EditProfile')}
-            accessibilityRole="button"
-            accessibilityLabel="Edit Profil"
-          >
-            <Ionicons name="create-outline" size={20} color={colors.primary} />
-          </TouchableOpacity>
-
-          {/* Avatar */}
-          <TouchableOpacity
-            style={styles.avatarWrap}
-            onPress={() => navigation.navigate('EditProfile')}
-            activeOpacity={0.85}
-          >
-            {userProfile?.photo_url ? (
-              <Image source={{ uri: userProfile.photo_url }} style={[styles.avatarBg, { borderColor: colors.background }]} />
-            ) : (
-              <LinearGradient
-                colors={[COLORS.gradientStart, COLORS.gradientEnd]}
-                style={[styles.avatarBg, { borderColor: colors.background }]}
-                start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              >
-                <Text style={styles.avatarInitial}>{initial}</Text>
-              </LinearGradient>
-            )}
-            <View style={[styles.avatarCameraBtn, { borderColor: colors.background }]}>
-              <Ionicons name="camera" size={12} color="white" />
-            </View>
-          </TouchableOpacity>
-
-          <Text style={[styles.userName, { color: colors.textPrimary }]}>{userProfile?.display_name || 'Pengguna'}</Text>
-          <Text style={[styles.userEmail, { color: colors.textSecondary }]}>{user?.email}</Text>
-
-          <View style={styles.badgeRow}>
-            <View style={[styles.roleBadge, { backgroundColor: colors.accent + '20', borderColor: colors.accent + '40' }]}>
-              <Ionicons name="school-outline" size={13} color={colors.accent} />
-              <Text style={[styles.roleText, { color: colors.accent }]}>
-                {ROLE_LABELS[userProfile?.role] || 'Mahasiswa'} · UMM
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}
+      >
+        {/* Editorial Profile Header */}
+        <View style={[styles.profileHeader, { paddingTop: Math.max(insets.top + 14, 44) }]}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerTextCol}>
+              <Text style={[styles.userName, { color: colors.textPrimary }]} numberOfLines={1}>
+                {userProfile?.display_name || 'Pengguna'}
+              </Text>
+              <Text style={[styles.userEmail, { color: colors.textSecondary }]} numberOfLines={1}>
+                {user?.email || 'Akun JejaKampus'}
+              </Text>
+              <Text style={[styles.userMeta, { color: colors.textMuted }]} numberOfLines={1}>
+                {metaParts.join(' · ')}
               </Text>
             </View>
-            {userProfile?.nim ? (
-              <View style={[styles.nimBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-                <Ionicons name="card-outline" size={13} color={colors.textMuted} />
-                <Text style={[styles.nimText, { color: colors.textSecondary }]}>{userProfile.nim}</Text>
+
+            <TouchableOpacity
+              style={styles.avatarWrap}
+              onPress={() => navigation.navigate('EditProfile')}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Ubah foto dan profil"
+            >
+              {userProfile?.photo_url ? (
+                <Image source={{ uri: userProfile.photo_url }} style={styles.avatarImage} />
+              ) : (
+                <View style={[styles.avatarFallback, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.avatarInitial}>{initial}</Text>
+                </View>
+              )}
+              <View style={[styles.avatarEditDot, { backgroundColor: colors.surface, borderColor: colors.background }]}>
+                <Ionicons name="pencil" size={11} color={colors.textPrimary} />
               </View>
-            ) : null}
-            {userProfile?.prodi ? (
-              <View style={[styles.nimBadge, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-                <Ionicons name="book-outline" size={13} color={colors.textMuted} />
-                <Text style={[styles.nimText, { color: colors.textSecondary }]}>{userProfile.prodi}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          <Text style={[styles.joinDate, { color: colors.textMuted }]}>Bergabung {joinDate}</Text>
-        </LinearGradient>
-
-        {/* ── Stats ──────────────────────────────────────── */}
-        <View style={styles.statsRow}>
-          <StatCard value={lostCount} label={'Laporan\nHilang'} color={COLORS.lost} icon="search-outline" />
-          <StatCard value={foundCount} label={'Laporan\nTemuan'} color={COLORS.found} icon="checkmark-circle-outline" />
-          <StatCard value={resolvedCount} label={'Berhasil\nSelesai'} color={COLORS.accent} icon="trophy-outline" />
-        </View>
-
-        {/* ── Laporan Saya ────────────────────────────────── */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Laporan Saya</Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Home')}>
-              <Text style={styles.sectionLink}>Lihat Semua →</Text>
             </TouchableOpacity>
           </View>
 
-          {loading ? (
-            <ActivityIndicator color={COLORS.primary} style={{ marginTop: SPACING.lg }} />
-          ) : fetchError ? (
-            <View style={styles.emptyReports}>
-              <LinearGradient colors={['#FF453A20', '#FF453A08']} style={styles.emptyIcon}>
-                <Ionicons name="cloud-offline-outline" size={32} color={COLORS.lost} />
-              </LinearGradient>
-              <Text style={[styles.emptyText, { color: COLORS.textSecondary }]}>Gagal memuat laporan</Text>
-              <Text style={[styles.emptyText, { fontSize: 11, color: COLORS.textMuted, textAlign: 'center' }]}>{fetchError}</Text>
+          <View style={styles.headerActionRow}>
+            <TouchableOpacity
+              style={[styles.editProfilePill, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={() => navigation.navigate('EditProfile')}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel="Edit Profil"
+            >
+              <Ionicons name="create-outline" size={16} color={colors.textPrimary} />
+              <Text style={[styles.editProfileText, { color: colors.textPrimary }]}>Edit Profil</Text>
+            </TouchableOpacity>
+            {joinDate ? (
+              <Text style={[styles.joinDate, { color: colors.textMuted }]}>
+                Bergabung {joinDate}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Featured Warm Summary Card */}
+        <View style={styles.summarySection}>
+          <View style={[styles.heroCard, { backgroundColor: colors.heroCard }]}>
+            <View style={styles.heroTopRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.heroEyebrow, { color: colors.heroCardSub }]}>
+                  Ringkasan Laporan
+                </Text>
+                <View style={styles.heroCountRow}>
+                  <Text style={[styles.heroCount, { color: colors.heroCardText }]}>
+                    {loading ? '-' : myReports.length}
+                  </Text>
+                  <Text style={[styles.heroCountLabel, { color: colors.heroCardSub }]}>
+                    laporan tercatat
+                  </Text>
+                </View>
+              </View>
+
               <TouchableOpacity
-                style={[styles.createReportBtn, { marginTop: SPACING.sm }]}
-                onPress={() => { setLoading(true); fetchMyReports(); }}
-                disabled={!isOnline}
+                style={[styles.heroCta, { backgroundColor: colors.surface }]}
+                onPress={() => navigation.navigate('CreateReport')}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Buat laporan baru"
               >
-                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.createReportGradient}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-                  <Ionicons name="refresh" size={16} color="white" />
-                  <Text style={styles.createReportText}>Coba Lagi</Text>
-                </LinearGradient>
+                <Ionicons name="add" size={18} color={colors.textPrimary} />
+                <Text style={[styles.heroCtaText, { color: colors.textPrimary }]}>Buat Baru</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Soft Matte Tinted Summary Row */}
+          <View style={styles.tintRow}>
+            <View style={[styles.tintCard, { backgroundColor: colors.tintLost }]}>
+              <Text style={[styles.tintValue, { color: colors.lostText }]}>
+                {loading ? '-' : lostCount}
+              </Text>
+              <Text style={[styles.tintLabel, { color: colors.textPrimary }]}>Hilang</Text>
+              <View style={[styles.tintChip, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.tintChipText, { color: colors.lostText }]}>Aktif</Text>
+              </View>
+            </View>
+
+            <View style={[styles.tintCard, { backgroundColor: colors.tintFound }]}>
+              <Text style={[styles.tintValue, { color: colors.foundText }]}>
+                {loading ? '-' : foundCount}
+              </Text>
+              <Text style={[styles.tintLabel, { color: colors.textPrimary }]}>Temuan</Text>
+              <View style={[styles.tintChip, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.tintChipText, { color: colors.foundText }]}>Tercatat</Text>
+              </View>
+            </View>
+
+            <View style={[styles.tintCard, { backgroundColor: colors.tintSand }]}>
+              <Text style={[styles.tintValue, { color: colors.textPrimary }]}>
+                {loading ? '-' : resolvedCount}
+              </Text>
+              <Text style={[styles.tintLabel, { color: colors.textPrimary }]}>Selesai</Text>
+              <View style={[styles.tintChip, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.tintChipText, { color: colors.textSecondary }]}>Tuntas</Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Laporan Saya */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={[styles.sectionTitle, { color: colors.textPrimary, marginBottom: 0 }]}>
+              Laporan Saya
+            </Text>
+            {myReports.length > 3 ? (
+              <TouchableOpacity
+                onPress={() => setShowAllReports((prev) => !prev)}
+                style={styles.sectionLinkBtn}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  showAllReports
+                    ? 'Tampilkan lebih sedikit'
+                    : `Lihat semua ${myReports.length} laporan`
+                }
+              >
+                <Text style={[styles.sectionLink, { color: colors.primaryDark }]}>
+                  {showAllReports ? 'Ringkas' : `Lihat Semua (${myReports.length})`}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          {loading ? (
+            <View style={[styles.stateCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <ActivityIndicator color={colors.primaryDark} />
+              <Text style={[styles.stateSubtitle, { color: colors.textSecondary }]}>
+                Memuat laporan Anda...
+              </Text>
+            </View>
+          ) : fetchError ? (
+            <View style={[styles.stateCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.stateIconWrap, { backgroundColor: colors.tintLost }]}>
+                <Ionicons name="cloud-offline-outline" size={26} color={colors.lostText} />
+              </View>
+              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>
+                Gagal memuat laporan
+              </Text>
+              <Text style={[styles.stateSubtitle, { color: colors.textSecondary }]}>
+                {fetchError}
+              </Text>
+              <TouchableOpacity
+                style={[styles.primaryPillBtn, { backgroundColor: colors.primary }]}
+                onPress={() => {
+                  setLoading(true);
+                  fetchMyReports();
+                }}
+                disabled={!isOnline}
+                accessibilityRole="button"
+                accessibilityLabel="Coba muat ulang laporan"
+              >
+                <Ionicons name="refresh" size={16} color="#1A1916" />
+                <Text style={styles.primaryPillBtnText}>Coba Lagi</Text>
               </TouchableOpacity>
             </View>
           ) : myReports.length === 0 ? (
-            <View style={styles.emptyReports}>
-              <LinearGradient colors={[COLORS.primary + '20', COLORS.primaryDark + '08']} style={styles.emptyIcon}>
-                <Ionicons name="document-outline" size={32} color={COLORS.primary} />
-              </LinearGradient>
-              <Text style={styles.emptyText}>Belum ada laporan</Text>
+            <View style={[styles.stateCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={[styles.stateIconWrap, { backgroundColor: colors.surfaceElevated }]}>
+                <Ionicons name="document-text-outline" size={26} color={colors.textPrimary} />
+              </View>
+              <Text style={[styles.stateTitle, { color: colors.textPrimary }]}>
+                Belum ada laporan
+              </Text>
+              <Text style={[styles.stateSubtitle, { color: colors.textSecondary }]}>
+                Buat laporan pertamamu untuk mulai mencatat barang hilang atau temuan.
+              </Text>
               <TouchableOpacity
-                style={styles.createReportBtn}
-                onPress={() => navigation.navigate('Home', { screen: 'CreateReport' })}
+                style={[styles.primaryPillBtn, { backgroundColor: colors.primary }]}
+                onPress={() => navigation.navigate('CreateReport')}
+                accessibilityRole="button"
+                accessibilityLabel="Buat Laporan"
               >
-                <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.createReportGradient}
-                  start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
-                  <Ionicons name="add" size={16} color="white" />
-                  <Text style={styles.createReportText}>Buat Laporan</Text>
-                </LinearGradient>
+                <Ionicons name="add" size={18} color="#1A1916" />
+                <Text style={styles.primaryPillBtnText}>Buat Laporan</Text>
               </TouchableOpacity>
             </View>
           ) : (
-            myReports.slice(0, 3).map(report => (
+            (showAllReports ? myReports : myReports.slice(0, 3)).map((report) => (
               <ReportCard
                 key={report.id}
                 report={report}
-                onPress={() => navigation.navigate('Home', {
-                  screen: 'ReportDetail', params: { reportId: report.id },
-                })}
+                onPress={() =>
+                  navigation.navigate('Home', {
+                    screen: 'ReportDetail',
+                    params: { reportId: report.id },
+                  })
+                }
                 onLongPress={() => handleDeleteReport(report.id, report.title)}
+                onDelete={() => handleDeleteReport(report.id, report.title)}
+                deleting={deletingId === report.id}
               />
             ))
           )}
         </View>
 
-        {/* ── Pengaturan Akun ─────────────────────────────── */}
+        {/* Pengaturan Akun */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Pengaturan Akun</Text>
           <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <MenuItem
-              icon="settings-outline" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
-              label="Pengaturan (Settings)"
-              subtitle="Tampilan, tema, notifikasi, dan preferensi"
+              icon="settings-outline"
+              label="Pengaturan"
+              subtitle="Tampilan, tema, dan preferensi"
               onPress={() => navigation.navigate('Settings')}
             />
             <MenuItem
-              icon="person-outline" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
+              icon="person-outline"
               label="Edit Profil"
-              subtitle="Nama, foto, NIM, program studi"
+              subtitle="Nama, foto, NIM, dan program studi"
               onPress={() => navigation.navigate('EditProfile')}
             />
             <MenuItem
-              icon="notifications-outline" iconColor="#FF9F0A" bgColor="#FF9F0A20"
+              icon="notifications-outline"
               label="Notifikasi"
-              subtitle="Atur jenis dan waktu notifikasi"
+              subtitle="Atur peringatan laporan barang hilang"
               onPress={() => navigation.navigate('NotificationSettings')}
-              badge="3"
+              badge={unreadBadge}
             />
             <MenuItem
-              icon="shield-checkmark-outline" iconColor={COLORS.found} bgColor={COLORS.found + '20'}
+              icon="shield-checkmark-outline"
               label="Privasi & Keamanan"
-              subtitle="Password, privasi, keamanan akun"
+              subtitle="Kata sandi dan keamanan akun"
               onPress={() => navigation.navigate('PrivacySecurity')}
               last
             />
           </View>
         </View>
 
-        {/* ── Informasi & Dukungan ─────────────────────────── */}
+        {/* Informasi & Dukungan */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Informasi & Dukungan</Text>
           <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <MenuItem
-              icon="help-circle-outline" iconColor="#BF5AF2" bgColor="#BF5AF220"
+              icon="help-circle-outline"
               label="Bantuan & FAQ"
               subtitle="Panduan penggunaan dan tanya jawab"
               onPress={() => navigation.navigate('HelpFaq')}
             />
             <MenuItem
-              icon="information-circle-outline" iconColor={colors.accent} bgColor={colors.accent + '20'}
+              icon="information-circle-outline"
               label="Tentang JejaKampus"
               subtitle="Versi aplikasi dan tim pengembang"
               onPress={() => navigation.navigate('About')}
@@ -374,190 +536,353 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
 
-        {/* ── Keluar ──────────────────────────────────────── */}
+        {/* Keluar */}
         <View style={styles.section}>
           <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <MenuItem
-              icon="log-out-outline" iconColor={COLORS.lost} bgColor={COLORS.lost + '15'}
+              icon="log-out-outline"
               label="Keluar"
-              subtitle="Akhiri sesi dan kembali ke halaman login"
+              subtitle="Akhiri sesi dan kembali ke halaman masuk"
               onPress={handleLogout}
-              danger last
+              danger
+              last
             />
           </View>
         </View>
 
-        <Text style={styles.version}>JejaKampus v1.0.0 · Universitas Muhammadiyah Malang</Text>
+        <Text style={[styles.version, { color: colors.textMuted }]}>
+          JejaKampus v1.0.0 · Universitas Muhammadiyah Malang
+        </Text>
       </ScrollView>
     </View>
   );
 }
 
-// ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
 
   profileHeader: {
+    paddingHorizontal: SPACING.base,
+    paddingBottom: SPACING.lg,
+  },
+  headerRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingTop: 55, paddingBottom: SPACING.xl, paddingHorizontal: SPACING.base,
-    position: 'relative',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
   },
-  editHeaderBtn: {
-    position: 'absolute', top: 55, right: SPACING.base,
-    width: 40, height: 40, borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceElevated,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: COLORS.border,
+  headerTextCol: {
+    flex: 1,
   },
-  avatarWrap: { position: 'relative', marginBottom: SPACING.md },
-  avatarBg: {
-    width: 96, height: 96, borderRadius: 48,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 3, borderColor: COLORS.background,
-  },
-  avatarInitial: {
-    fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: TYPOGRAPHY.sizes['3xl'], color: 'white',
-  },
-  avatarCameraBtn: {
-    position: 'absolute', bottom: 2, right: 2,
-    width: 26, height: 26, borderRadius: 13,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: COLORS.background,
-  },
-
   userName: {
     fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: TYPOGRAPHY.sizes['2xl'], color: COLORS.textPrimary,
+    fontSize: 24,
+    letterSpacing: -0.3,
   },
   userEmail: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary,
-    marginTop: 4, marginBottom: SPACING.md,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    marginTop: 2,
   },
-  badgeRow: { flexDirection: 'row', gap: SPACING.sm, flexWrap: 'wrap', justifyContent: 'center' },
-  roleBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: COLORS.accent + '20',
-    paddingHorizontal: SPACING.md, paddingVertical: 6,
-    borderRadius: RADIUS.full, borderWidth: 1, borderColor: COLORS.accent + '40',
-  },
-  roleText: {
+  userMeta: {
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.accent,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    marginTop: 4,
   },
-  nimBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: COLORS.surfaceElevated,
-    paddingHorizontal: SPACING.md, paddingVertical: 6,
-    borderRadius: RADIUS.full, borderWidth: 1, borderColor: COLORS.border,
+  avatarWrap: {
+    position: 'relative',
+    width: 60,
+    height: 60,
   },
-  nimText: {
-    fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary,
+  avatarImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+  },
+  avatarFallback: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarInitial: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 24,
+    color: '#1A1916',
+  },
+  avatarEditDot: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: SPACING.md,
+  },
+  editProfilePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: SPACING.base,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+  },
+  editProfileText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.sm,
   },
   joinDate: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textMuted, marginTop: SPACING.sm,
+    fontSize: TYPOGRAPHY.sizes.xs,
   },
 
-  statsRow: {
-    flexDirection: 'row', paddingHorizontal: SPACING.base,
-    gap: SPACING.sm, marginTop: SPACING.md,
+  summarySection: {
+    paddingHorizontal: SPACING.base,
+    gap: SPACING.sm,
   },
-  statCard: {
-    flex: 1, backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg, borderWidth: 1,
-    alignItems: 'center', paddingVertical: SPACING.md,
-    gap: 5,
+  heroCard: {
+    borderRadius: 22,
+    padding: SPACING.lg,
   },
-  statIconWrap: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  statValue: { fontFamily: TYPOGRAPHY.fontFamily.bold, fontSize: TYPOGRAPHY.sizes.xl },
-  statLabel: {
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: 9, color: COLORS.textSecondary,
-    textAlign: 'center', lineHeight: 13,
+  heroTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.md,
   },
-
-  section: { paddingHorizontal: SPACING.base, marginTop: SPACING.xl },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.md },
-  sectionTitle: {
+  heroEyebrow: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: TYPOGRAPHY.sizes.xs,
+  },
+  heroCountRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: SPACING.sm,
+    marginTop: 4,
+  },
+  heroCount: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 34,
+    lineHeight: 40,
+  },
+  heroCountLabel: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: TYPOGRAPHY.sizes.sm,
+  },
+  heroCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 44,
+    paddingHorizontal: SPACING.base,
+    borderRadius: RADIUS.full,
+  },
+  heroCtaText: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textPrimary, marginBottom: SPACING.md,
+    fontSize: TYPOGRAPHY.sizes.sm,
+  },
+
+  tintRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  tintCard: {
+    flex: 1,
+    borderRadius: 18,
+    padding: SPACING.md,
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  tintValue: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 22,
+    lineHeight: 28,
+  },
+  tintLabel: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: 13,
+  },
+  tintChip: {
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+  },
+  tintChipText: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: 11,
+  },
+
+  section: {
+    paddingHorizontal: SPACING.base,
+    marginTop: SPACING.xl,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: SPACING.sm,
+  },
+  sectionTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 17,
+    marginBottom: SPACING.sm,
+  },
+  sectionLinkBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingLeft: SPACING.sm,
   },
   sectionLink: {
-    fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.primary,
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.sm,
   },
 
   reportCard: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg, padding: SPACING.md,
-    marginBottom: SPACING.sm, borderWidth: 1, borderColor: COLORS.border, gap: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    paddingVertical: SPACING.md,
+    paddingLeft: SPACING.base,
+    paddingRight: SPACING.xs,
+    marginBottom: SPACING.sm,
+    borderWidth: 1,
+    gap: SPACING.sm,
+    minHeight: 64,
   },
-  reportTypeDot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
   reportInfo: { flex: 1 },
   reportTitle: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.base,
   },
   reportMeta: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textSecondary, marginTop: 3,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    marginTop: 2,
   },
   statusBadge: {
-    paddingHorizontal: SPACING.sm, paddingVertical: 4,
-    borderRadius: RADIUS.full, borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: RADIUS.sm,
   },
-  statusText: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: 10 },
-
-  emptyReports: { alignItems: 'center', paddingVertical: SPACING.xl, gap: SPACING.md },
-  emptyIcon: { width: 72, height: 72, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  emptyText: {
-    fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textMuted,
-  },
-  createReportBtn: { borderRadius: RADIUS.lg, overflow: 'hidden' },
-  createReportGradient: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: SPACING.lg, paddingVertical: 10,
-  },
-  createReportText: {
+  statusText: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.base, color: 'white',
+    fontSize: 11,
+  },
+  deleteReportBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  stateCard: {
+    alignItems: 'center',
+    padding: SPACING.xl,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: SPACING.sm,
+  },
+  stateIconWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  stateTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.base,
+    textAlign: 'center',
+  },
+  stateSubtitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  primaryPillBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.full,
+    marginTop: 6,
+  },
+  primaryPillBtnText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: '#1A1916',
   },
 
   menuCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border, overflow: 'hidden',
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   menuItem: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: SPACING.base, paddingVertical: SPACING.md, gap: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.md,
+    gap: SPACING.md,
+    minHeight: 60,
   },
-  menuItemBorder: { borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  menuItemIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  menuItemBorder: { borderBottomWidth: 1 },
+  menuItemIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   menuItemInfo: { flex: 1 },
   menuItemText: {
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.base,
   },
   menuItemSub: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textMuted, marginTop: 2,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    marginTop: 2,
   },
-  menuItemRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  menuItemRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   menuBadge: {
-    minWidth: 20, height: 20, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
   },
-  menuBadgeText: { fontFamily: TYPOGRAPHY.fontFamily.bold, fontSize: 10, color: 'white' },
+  menuBadgeText: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 11,
+    color: '#1A1916',
+  },
 
   version: {
-    textAlign: 'center', marginTop: SPACING.xl,
+    textAlign: 'center',
+    marginTop: SPACING.xl,
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textMuted,
+    fontSize: TYPOGRAPHY.sizes.xs,
   },
 });

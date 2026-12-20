@@ -9,10 +9,20 @@ export const NOTIFICATION_TYPES = {
   },
 };
 
-export const getNotificationMeta = (type) =>
-  NOTIFICATION_TYPES[type] || {
+export const getNotificationMeta = (type, colors = COLORS) => {
+  if (type === 'new_lost_report') {
+    return {
+      icon: 'search',
+      iconColor: colors.lostText || colors.lost,
+      bgColor: colors.tintLost || colors.lostLight,
+      label: 'Barang hilang',
+    };
+  }
+
+  return {
     icon: 'notifications-outline',
-    iconColor: COLORS.textSecondary,
-    bgColor: COLORS.surfaceElevated,
+    iconColor: colors.textPrimary || COLORS.textSecondary,
+    bgColor: colors.surfaceElevated || COLORS.surfaceElevated,
     label: 'Notifikasi',
   };
+};

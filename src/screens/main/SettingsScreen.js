@@ -3,6 +3,7 @@ import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, Switch, Platform, Alert, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import dayjs from 'dayjs';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +20,7 @@ export default function SettingsScreen({ navigation }) {
   const { logout, user, userProfile } = useAuth();
   const { preferences, setPreference, appState, lifecycleMeta, colors, isDarkMode } = useAppState();
   const { prefs, togglePref } = useNotificationPrefs(user?.id);
+  const insets = useSafeAreaInsets();
 
   const { appearanceMode, language, securityActive, privacyActive } = preferences;
   const displayName = userProfile?.display_name || 'Mahasiswa UMM';
@@ -55,7 +57,7 @@ export default function SettingsScreen({ navigation }) {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Header matching Reference Screen 3 */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top + 10, 44) }]}>
         <TouchableOpacity
           style={[styles.circleBtn, cardThemeStyle]}
           onPress={() => navigation.goBack()}
@@ -80,7 +82,7 @@ export default function SettingsScreen({ navigation }) {
         contentContainerStyle={styles.scrollContent}
       >
         {/* ── ACCOUNT SUMMARY (Global State Sinkron lintas Home/Profile/Settings) ── */}
-        <Text style={styles.sectionHeader}>PROFIL PENGGUNA</Text>
+        <Text style={[styles.sectionHeader, { color: colors.textMuted }]}>PROFIL PENGGUNA</Text>
         <TouchableOpacity
           style={[styles.profileCard, cardThemeStyle]}
           onPress={() => navigation.navigate('EditProfile')}
@@ -105,7 +107,7 @@ export default function SettingsScreen({ navigation }) {
         </TouchableOpacity>
 
         {/* ── SECTION 1: APPEARANCE ────────────────────────── */}
-        <Text style={styles.sectionHeader}>APPEARANCE</Text>
+        <Text style={[styles.sectionHeader, { color: colors.textMuted }]}>APPEARANCE</Text>
         <View style={[styles.groupCard, cardThemeStyle]}>
           {/* Light Mode */}
           <TouchableOpacity
@@ -164,7 +166,7 @@ export default function SettingsScreen({ navigation }) {
         </View>
 
         {/* ── SECTION 2: NOTIFICATIONS ─────────────────────── */}
-        <Text style={styles.sectionHeader}>NOTIFICATIONS</Text>
+        <Text style={[styles.sectionHeader, { color: colors.textMuted }]}>NOTIFICATIONS</Text>
         <View style={[styles.groupCard, cardThemeStyle]}>
           {/* Push Notifications */}
           <View style={styles.cardRow}>
@@ -177,8 +179,8 @@ export default function SettingsScreen({ navigation }) {
             <Switch
               value={prefs.pushAll}
               onValueChange={() => togglePref('pushAll')}
-              trackColor={{ false: colors.surfaceElevated, true: '#FDE68A' }}
-              thumbColor={prefs.pushAll ? COLORS.primary : '#FFFFFF'}
+              trackColor={{ false: colors.surfaceElevated, true: colors.primary + '70' }}
+              thumbColor={prefs.pushAll ? colors.primary : colors.textMuted}
             />
           </View>
 
@@ -195,8 +197,8 @@ export default function SettingsScreen({ navigation }) {
             <Switch
               value={prefs.matchFound}
               onValueChange={() => togglePref('matchFound')}
-              trackColor={{ false: colors.surfaceElevated, true: '#FDE68A' }}
-              thumbColor={prefs.matchFound ? COLORS.primary : '#FFFFFF'}
+              trackColor={{ false: colors.surfaceElevated, true: colors.primary + '70' }}
+              thumbColor={prefs.matchFound ? colors.primary : colors.textMuted}
             />
           </View>
 
@@ -213,14 +215,14 @@ export default function SettingsScreen({ navigation }) {
             <Switch
               value={prefs.rewardUpdates}
               onValueChange={() => togglePref('rewardUpdates')}
-              trackColor={{ false: colors.surfaceElevated, true: '#FDE68A' }}
-              thumbColor={prefs.rewardUpdates ? COLORS.primary : '#FFFFFF'}
+              trackColor={{ false: colors.surfaceElevated, true: colors.primary + '70' }}
+              thumbColor={prefs.rewardUpdates ? colors.primary : colors.textMuted}
             />
           </View>
         </View>
 
         {/* ── SECTION 3: PREFERENCES ───────────────────────── */}
-        <Text style={styles.sectionHeader}>PREFERENCES</Text>
+        <Text style={[styles.sectionHeader, { color: colors.textMuted }]}>PREFERENCES</Text>
         <View style={[styles.groupCard, cardThemeStyle]}>
           {/* Language */}
           <TouchableOpacity
@@ -253,8 +255,8 @@ export default function SettingsScreen({ navigation }) {
             <Switch
               value={securityActive}
               onValueChange={(val) => setPreference('securityActive', val)}
-              trackColor={{ false: colors.surfaceElevated, true: '#FDE68A' }}
-              thumbColor={securityActive ? COLORS.primary : '#FFFFFF'}
+              trackColor={{ false: colors.surfaceElevated, true: colors.primary + '70' }}
+              thumbColor={securityActive ? colors.primary : colors.textMuted}
             />
           </View>
 
@@ -271,14 +273,14 @@ export default function SettingsScreen({ navigation }) {
             <Switch
               value={privacyActive}
               onValueChange={(val) => setPreference('privacyActive', val)}
-              trackColor={{ false: colors.surfaceElevated, true: '#FDE68A' }}
-              thumbColor={privacyActive ? COLORS.primary : '#FFFFFF'}
+              trackColor={{ false: colors.surfaceElevated, true: colors.primary + '70' }}
+              thumbColor={privacyActive ? colors.primary : colors.textMuted}
             />
           </View>
         </View>
 
         {/* ── SECTION 4: APP LIFECYCLE & PERSISTENCE ───────── */}
-        <Text style={styles.sectionHeader}>LIFECYCLE &amp; PENYIMPANAN</Text>
+        <Text style={[styles.sectionHeader, { color: colors.textMuted }]}>LIFECYCLE &amp; PENYIMPANAN</Text>
         <View style={[styles.groupCard, cardThemeStyle]}>
           <View style={styles.cardRow}>
             <View style={styles.rowLeft}>

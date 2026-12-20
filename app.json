@@ -20,7 +20,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundColor": "#0D1117"
+        "backgroundColor": "#141311"
       },
       "package": "com.umm.jejakkampus",
       "googleServicesFile": "./google-services.json",
@@ -42,7 +42,7 @@
         {
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#0D1117"
+          "backgroundColor": "#141311"
         }
       ],
       [
