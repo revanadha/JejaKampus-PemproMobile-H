@@ -5,9 +5,11 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { dbHelpers } from '../../config/supabase';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, CAMPUS_LOCATIONS } from '../../constants/theme';
+import { getReportById, updateReportStatus } from '../../services/reportService';
 import dayjs from 'dayjs';
 import 'dayjs/locale/id';
 dayjs.locale('id');
@@ -15,6 +17,7 @@ dayjs.locale('id');
 export default function ReportDetailScreen({ route, navigation }) {
   const { reportId } = route.params;
   const { user, userProfile } = useAuth();
+  const insets = useSafeAreaInsets();
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showClaimModal, setShowClaimModal] = useState(false);
@@ -28,9 +31,27 @@ export default function ReportDetailScreen({ route, navigation }) {
 
   const fetchReport = async () => {
     try {
-      const { data, error } = await dbHelpers.getReport(reportId);
-      if (error) throw error;
-      if (data) setReport(data);
+      // GET dengan access token otomatis dari reportService
+      const { data, error } = await getReportById(reportId);
+        
+      if (!error && data) {
+        setReport({
+          ...data,
+          locationId: data.location_id,
+          locationName: data.location_name,
+          authorId: data.author_id,
+          authorName: data.author_name,
+          authorRole: data.author_role,
+          verificationAnswer: data.verification_answer,
+          verificationQuestion: data.verification_question,
+          dropOffLocationId: data.drop_off_location_id,
+          dropOffLocationName: data.drop_off_location_name,
+          dropOffStatus: data.drop_off_status,
+          hasDropOff: data.has_drop_off,
+          claimRequests: data.claim_requests || [],
+          createdAt: { toDate: () => new Date(data.created_at) }
+        });
+      }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   };
@@ -45,29 +66,42 @@ export default function ReportDetailScreen({ route, navigation }) {
         setClaimLoading(false);
         return;
       }
-      // Create chat room & notify
-      const { data: chatData, error: chatError } = await dbHelpers.getOrCreateChat(user.uid, report.author_id);
+      
+      // Create chat room
+      const { data: chatData, error: chatError } = await supabase.from('chats').insert([{
+        report_id: reportId,
+        report_title: report.title,
+        participants: [user.id, report.authorId],
+        participant_names: {
+          [user.id]: userProfile?.display_name || 'Anonim',
+          [report.authorId]: report.authorName,
+        },
+        last_message: '',
+      }]).select().single();
+      
       if (chatError) throw chatError;
-      const chatRef = chatData;
+
+      // Update report claimRequests
+      const newClaim = { userId: user.id, userName: userProfile?.display_name, chatId: chatData.id, timestamp: new Date().toISOString() };
+      const updatedClaims = [...(report.claimRequests || []), newClaim];
       
-      const { error: updateError } = await dbHelpers.updateReport(reportId, {
-        claim_requests: [...(report.claim_requests || []), { user_id: user.uid, user_name: userProfile?.display_name, chat_id: chatRef.id, timestamp: new Date().toISOString() }],
-        status: 'claimed',
-      });
-      if (updateError) throw updateError;
-      
+      // PUT dengan access token otomatis dari reportService
+      const { error: updateError } = await updateReportStatus(reportId, 'claimed');
+        
+      if (updateError) throw new Error(updateError.message);
+        
       setShowClaimModal(false);
       Alert.alert('Berhasil! ✅', 'Verifikasi berhasil. Anda bisa mulai chat dengan penemu.', [
-        { text: 'Buka Chat', onPress: () => navigation.navigate('Chat', { chatId: chatRef.id, reportTitle: report.title, otherUserId: report.author_id, otherUserName: report.author_name }) }
+        { text: 'Buka Chat', onPress: () => navigation.navigate('Chat', { chatId: chatData.id, reportTitle: report.title, otherUserId: report.authorId, otherUserName: report.authorName }) }
       ]);
+      fetchReport(); // reload
     } catch (e) { Alert.alert('Error', e.message); }
     finally { setClaimLoading(false); }
   };
 
   const openChat = async () => {
-    // For report owner: find existing chat or create new
-    const existingClaim = report.claim_requests?.[0];
-    if (existingClaim?.chat_id) {
+    const existingClaim = report.claimRequests?.[0];
+    if (existingClaim?.chatId) {
       navigation.navigate('Chat', {
         chatId: existingClaim.chat_id,
         reportTitle: report.title,
@@ -81,14 +115,14 @@ export default function ReportDetailScreen({ route, navigation }) {
   if (!report) return <View style={styles.center}><Text style={styles.errorText}>Laporan tidak ditemukan</Text></View>;
 
   const category = CATEGORIES.find(c => c.id === report.category);
-  const location = CAMPUS_LOCATIONS.find(l => l.id === report.location_id);
-  const dropOffLocation = CAMPUS_LOCATIONS.find(l => l.id === report.drop_off_location_id);
-  const isOwner = user?.uid === report.author_id;
-  const isClaimed = report.claim_requests?.some(c => c.user_id === user?.uid);
+  const location = CAMPUS_LOCATIONS.find(l => l.id === report.locationId);
+  const dropOffLocation = CAMPUS_LOCATIONS.find(l => l.id === report.dropOffLocationId);
+  const isOwner = user?.id === report.authorId;
+  const isClaimed = report.claimRequests?.some(c => c.userId === user?.id);
 
   return (
     <View style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         {/* Image Gallery */}
         <View style={styles.imageContainer}>
           {report.images?.length > 0 ? (
@@ -197,14 +231,14 @@ export default function ReportDetailScreen({ route, navigation }) {
         <View style={styles.bottomBar}>
           {isClaimed ? (
             <TouchableOpacity style={styles.chatBtn} onPress={openChat}>
-              <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+              <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 <Ionicons name="chatbubbles" size={20} color="white" />
                 <Text style={styles.actionText}>Buka Chat</Text>
               </LinearGradient>
             </TouchableOpacity>
           ) : (
             <TouchableOpacity style={styles.claimBtn} onPress={() => setShowClaimModal(true)}>
-              <LinearGradient colors={[COLORS.found, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+              <LinearGradient colors={[COLORS.found, COLORS.foundDark]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 <Ionicons name="hand-right" size={20} color="white" />
                 <Text style={styles.actionText}>Klaim Barang Ini</Text>
               </LinearGradient>
@@ -216,7 +250,7 @@ export default function ReportDetailScreen({ route, navigation }) {
       {isOwner && report.claimRequests?.length > 0 && (
         <View style={styles.bottomBar}>
           <TouchableOpacity style={styles.chatBtn} onPress={openChat}>
-            <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+            <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
               <Ionicons name="chatbubbles" size={20} color="white" />
               <Text style={styles.actionText}>Ada {report.claimRequests.length} Klaim — Buka Chat</Text>
             </LinearGradient>
@@ -247,7 +281,7 @@ export default function ReportDetailScreen({ route, navigation }) {
               onPress={handleClaim}
               disabled={claimLoading}
             >
-              <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
+              <LinearGradient colors={[COLORS.gradientStart, COLORS.gradientEnd]} style={styles.actionGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}>
                 {claimLoading ? <ActivityIndicator color="white" /> : (
                   <>
                     <Ionicons name="checkmark-circle" size={20} color="white" />

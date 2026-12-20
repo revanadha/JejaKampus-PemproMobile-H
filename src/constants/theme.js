@@ -1,51 +1,89 @@
 // Design System & Theme Constants
+// Reference: Clean Modern Neo-Utility Style (Soft Light, Warm Gold & Charcoal)
 
-export const COLORS = {
-  // Primary Palette
-  primary: '#0A84FF',
-  primaryDark: '#0066CC',
-  primaryLight: '#4DA3FF',
+export const LIGHT_COLORS = {
+  // Primary Palette (Warm Amber / Gold as featured in reference UI)
+  primary: '#F59E0B',
+  primaryDark: '#D97706',
+  primaryLight: '#FEF3C7',
 
-  // Accent
-  accent: '#00D4AA',
-  accentDark: '#00A884',
-  accentLight: '#4DFFDA',
+  // Accent (Charcoal Dark for callout cards & contrast elements)
+  accent: '#18181B',
+  accentDark: '#09090B',
+  accentLight: '#27272A',
 
   // Status Colors
-  lost: '#FF453A',
-  lostLight: '#FF6B63',
-  found: '#30D158',
-  foundLight: '#5EE080',
-  pending: '#FFD60A',
+  lost: '#EF4444',
+  lostLight: '#FEE2E2',
+  lostDark: '#DC2626',
+  found: '#10B981',
+  foundLight: '#D1FAE5',
+  foundDark: '#059669',
+  pending: '#F59E0B',
 
-  // Backgrounds
-  background: '#0D1117',
-  surface: '#161B22',
-  surfaceElevated: '#21262D',
-  surfaceCard: '#1C2128',
+  // Backgrounds (Clean modern off-white and pure white cards)
+  background: '#F8F9FB',
+  headerBackground: '#FFFDF8',
+  surface: '#FFFFFF',
+  surfaceElevated: '#F3F4F6',
+  surfaceCard: '#FFFFFF',
 
   // Text
-  textPrimary: '#E6EDF3',
-  textSecondary: '#8B949E',
-  textMuted: '#484F58',
-  textInverse: '#0D1117',
+  textPrimary: '#111827',
+  textSecondary: '#6B7280',
+  textMuted: '#9CA3AF',
+  textInverse: '#FFFFFF',
 
   // Border
-  border: '#30363D',
-  borderLight: '#21262D',
+  border: '#E5E7EB',
+  borderLight: '#F3F4F6',
 
   // Gradient stops
-  gradientStart: '#0A84FF',
-  gradientEnd: '#00D4AA',
+  gradientStart: '#F59E0B',
+  gradientEnd: '#D97706',
 
   // Category colors
-  categoryElektronik: '#FF9F0A',
-  categoryDokumen: '#0A84FF',
-  categoryKunci: '#FFD60A',
-  categoryPakaian: '#BF5AF2',
-  categoryDompet: '#30D158',
-  categoryLainnya: '#8B949E',
+  categoryElektronik: '#F59E0B',
+  categoryDokumen: '#3B82F6',
+  categoryKunci: '#EAB308',
+  categoryPakaian: '#8B5CF6',
+  categoryDompet: '#10B981',
+  categoryLainnya: '#6B7280',
 };
+
+export const DARK_COLORS = {
+  ...LIGHT_COLORS,
+  primary: '#F59E0B',
+  primaryDark: '#D97706',
+  primaryLight: '#3B2D10',
+
+  accent: '#F59E0B',
+  accentDark: '#D97706',
+  accentLight: '#27272A',
+
+  lost: '#F87171',
+  lostLight: '#3B1818',
+  lostDark: '#EF4444',
+  found: '#34D399',
+  foundLight: '#10352A',
+  foundDark: '#10B981',
+
+  background: '#0F1115',
+  headerBackground: '#14171F',
+  surface: '#181B22',
+  surfaceElevated: '#232732',
+  surfaceCard: '#181B22',
+
+  textPrimary: '#F9FAFB',
+  textSecondary: '#A1A1AA',
+  textMuted: '#71717A',
+  textInverse: '#111827',
+
+  border: '#2B303D',
+  borderLight: '#222631',
+};
+
+export const COLORS = LIGHT_COLORS;
 
 export const TYPOGRAPHY = {
   fontFamily: {
@@ -92,53 +130,54 @@ export const SHADOWS = {
   sm: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.04,
     shadowRadius: 3,
-    elevation: 2,
+    elevation: 1,
   },
   md: {
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 5,
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 3,
   },
   lg: {
-    shadowColor: '#0A84FF',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    elevation: 6,
   },
 };
 
 export const CAMPUS_LOCATIONS = [
-  { id: 'perpus_pusat', name: 'Perpustakaan Pusat UMM', lat: -7.9227, lng: 112.5975 },
-  { id: 'rektorat', name: 'Gedung Rektorat', lat: -7.9215, lng: 112.5988 },
-  { id: 'fkip', name: 'Gedung FKIP', lat: -7.9220, lng: 112.5995 },
-  { id: 'ft', name: 'Gedung Fakultas Teknik', lat: -7.9230, lng: 112.5970 },
-  { id: 'fk', name: 'Gedung Fakultas Kedokteran', lat: -7.9210, lng: 112.6000 },
-  { id: 'feb', name: 'Gedung FEB', lat: -7.9220, lng: 112.5985 },
-  { id: 'kantin_a', name: 'Kantin Pusat', lat: -7.9228, lng: 112.5990 },
-  { id: 'masjid_ar', name: 'Masjid AR. Fachruddin', lat: -7.9224, lng: 112.5978 },
-  { id: 'parkir_barat', name: 'Area Parkir Barat', lat: -7.9235, lng: 112.5965 },
-  { id: 'gkb1', name: 'GKB 1', lat: -7.9218, lng: 112.5982 },
-  { id: 'gkb2', name: 'GKB 2', lat: -7.9222, lng: 112.5992 },
-  { id: 'gkb3', name: 'GKB 3', lat: -7.9225, lng: 112.5998 },
-  { id: 'pos_satpam_utama', name: 'Pos Satpam Utama (Gerbang Depan)', lat: -7.9240, lng: 112.5975, isDropOff: true },
-  { id: 'pos_satpam_belakang', name: 'Pos Satpam Belakang', lat: -7.9205, lng: 112.6005, isDropOff: true },
-  { id: 'pos_satpam_perpus', name: 'Pos Satpam Perpustakaan', lat: -7.9228, lng: 112.5974, isDropOff: true },
+  { id: 'perpus_pusat', name: 'Perpustakaan Pusat UMM', lat: -7.92062, lng: 112.59694 },
+  { id: 'masjid_ar', name: 'Masjid AR. Fachruddin', lat: -7.92131, lng: 112.59583 },
+  { id: 'parkir_barat', name: 'Area Parkir Barat', lat: -7.92095, lng: 112.59560 },
+  { id: 'rektorat', name: 'Gedung Rektorat', lat: -7.92167, lng: 112.59813 },
+  { id: 'gkb1', name: 'GKB 1', lat: -7.92062, lng: 112.59830 },
+  { id: 'gkb2', name: 'GKB 2', lat: -7.92135, lng: 112.59913 },
+  { id: 'gkb3', name: 'GKB 3', lat: -7.92112, lng: 112.59924 },
+  { id: 'gkb4', name: 'GKB 4', lat: -7.92190, lng: 112.60012 },
+  { id: 'fkip', name: 'Gedung FKIP (GKB 1)', lat: -7.92070, lng: 112.59840 },
+  { id: 'feb', name: 'Gedung FEB (GKB 2)', lat: -7.92140, lng: 112.59910 },
+  { id: 'ft', name: 'Gedung Fakultas Teknik (GKB 3)', lat: -7.92115, lng: 112.59930 },
+  { id: 'fk', name: 'Gedung FK & Lab Biomedik', lat: -7.92265, lng: 112.59760 },
+  { id: 'kantin_a', name: 'Kantin Danau UMM', lat: -7.92140, lng: 112.59850 },
+  { id: 'pos_satpam_utama', name: 'Pos Satpam Utama (Gerbang Depan)', lat: -7.92320, lng: 112.59720, isDropOff: true },
+  { id: 'pos_satpam_belakang', name: 'Pos Satpam Belakang', lat: -7.92020, lng: 112.60010, isDropOff: true },
+  { id: 'pos_satpam_perpus', name: 'Pos Satpam Perpustakaan', lat: -7.92080, lng: 112.59680, isDropOff: true },
 ];
 
 export const CATEGORIES = [
-  { id: 'elektronik', name: 'Elektronik', icon: 'phone-portrait-outline', color: '#FF9F0A' },
-  { id: 'dokumen', name: 'Dokumen / KTM', icon: 'document-text-outline', color: '#0A84FF' },
-  { id: 'kunci', name: 'Kunci', icon: 'key-outline', color: '#FFD60A' },
-  { id: 'pakaian', name: 'Pakaian', icon: 'shirt-outline', color: '#BF5AF2' },
-  { id: 'dompet', name: 'Dompet / Tas', icon: 'bag-handle-outline', color: '#30D158' },
-  { id: 'aksesoris', name: 'Aksesoris', icon: 'glasses-outline', color: '#FF6B9D' },
-  { id: 'buku', name: 'Buku / Alat Tulis', icon: 'book-outline', color: '#FF9F0A' },
-  { id: 'lainnya', name: 'Lainnya', icon: 'ellipsis-horizontal-outline', color: '#8B949E' },
+  { id: 'elektronik', name: 'Elektronik', icon: 'phone-portrait-outline', color: '#F59E0B' },
+  { id: 'dokumen', name: 'Dokumen / KTM', icon: 'document-text-outline', color: '#C41E3A' },
+  { id: 'kunci', name: 'Kunci', icon: 'key-outline', color: '#EAB308' },
+  { id: 'pakaian', name: 'Pakaian', icon: 'shirt-outline', color: '#A855F7' },
+  { id: 'dompet', name: 'Dompet / Tas', icon: 'bag-handle-outline', color: '#10B981' },
+  { id: 'aksesoris', name: 'Aksesoris', icon: 'glasses-outline', color: '#EC4899' },
+  { id: 'buku', name: 'Buku / Alat Tulis', icon: 'book-outline', color: '#F97316' },
+  { id: 'lainnya', name: 'Lainnya', icon: 'ellipsis-horizontal-outline', color: '#71717A' },
 ];
 
 export const DROP_OFF_LOCATIONS = CAMPUS_LOCATIONS.filter(l => l.isDropOff);

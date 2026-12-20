@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "654301402016",
+    "firebase_url": "https://jejakampus-default-rtdb.firebaseio.com",
+    "project_id": "jejakampus",
+    "storage_bucket": "jejakampus.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:654301402016:android:aeacc147dd3ab17acfcac5",
+        "android_client_info": {
+          "package_name": "com.umm.jejakkampus"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "654301402016-abk059f3b22immuaeri97t293ed5k6g8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAn_yoflpQpNq3MyiXfPw2W9-B18hEt7wY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "654301402016-abk059f3b22immuaeri97t293ed5k6g8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,215 +1,505 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  StyleSheet, TextInput, RefreshControl, ScrollView, ActivityIndicator,
+  StyleSheet, TextInput, RefreshControl, ScrollView,
+  ActivityIndicator, Image, Platform,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { USE_MOCK } from '../../config/firebase';
-import { dbHelpers } from '../../config/supabase';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { supabase, USE_MOCK } from '../../config/supabase';
+import { getReports } from '../../services/reportService';
 import { useAuth } from '../../context/AuthContext';
-import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES } from '../../constants/theme';
+import { useAppState } from '../../context/AppStateContext';
+import { useNetwork } from '../../context/NetworkContext';
+import { useNotifications } from '../../context/NotificationContext';
+import { COLORS, TYPOGRAPHY, SPACING, RADIUS, CATEGORIES, SHADOWS } from '../../constants/theme';
 import ReportCard from '../../components/ReportCard';
 import FilterModal from '../../components/FilterModal';
 
-const TYPE_TABS = [
-  { id: 'all', label: 'Semua', icon: 'apps-outline' },
-  { id: 'lost', label: 'Hilang', icon: 'search-outline' },
-  { id: 'found', label: 'Ditemukan', icon: 'checkmark-circle-outline' },
-];
-
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useAuth();
+  const { preferences, resumeEventId, colors } = useAppState();
+  const { isOnline } = useNetwork();
+  const { unreadCount } = useNotifications();
+  const insets = useSafeAreaInsets();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
   const [activeType, setActiveType] = useState('all');
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilter, setShowFilter] = useState(false);
   const [filters, setFilters] = useState({ location: null, dateRange: null });
 
+  const fetchReports = async ({ silent = false } = {}) => {
+    if (!silent) setFetchError(null);
+    const { data, error } = await getReports({
+      type: activeType !== 'all' ? activeType : undefined,
+      category: selectedCategory || undefined,
+      location_id: filters.location || undefined,
+      limit: 50,
+    });
+
+    if (error) {
+      if (!silent) setFetchError(error.message || 'Gagal memuat laporan.');
+    } else if (data) {
+      const mappedData = data.map(d => ({
+        ...d,
+        locationId: d.location_id,
+        locationName: d.location_name,
+        authorName: d.author_name,
+        authorRole: d.author_role,
+        createdAt: { toDate: () => new Date(d.created_at) },
+        dropOffStatus: d.drop_off_status,
+        dropOffLocationName: d.drop_off_location_name,
+        hasDropOff: d.has_drop_off,
+      }));
+      setReports(mappedData);
+    }
+    setLoading(false);
+    setRefreshing(false);
+  };
+
   useEffect(() => {
     if (USE_MOCK) {
       setReports([
-        { id: '1', type: 'lost', title: 'Dompet Kulit Hitam', description: 'Hilang sekitar jam 10 pagi di Kantin.', location_id: 'kantin_a', location_name: 'Kantin Pusat (A)', category: 'dompet', created_at: new Date().toISOString(), status: 'active', author_name: 'Budi', author_role: 'mahasiswa' },
-        { id: '2', type: 'found', title: 'Kunci Motor Honda', description: 'Ditemukan di bangku panjang parkiran barat.', location_id: 'parkir_barat', location_name: 'Area Parkir Barat', category: 'kunci', created_at: new Date(Date.now() - 3600000).toISOString(), status: 'active', author_name: 'Anonim', has_drop_off: true, drop_off_status: 'received', drop_off_location_name: 'Pos Satpam Utama' }
+        {
+          id: '1',
+          type: 'lost',
+          title: 'AirPods Pro Gen 2',
+          description: 'Hilang sekitar jam 10 pagi di Kantin Danau UMM.',
+          locationId: 'kantin_a',
+          locationName: 'Kantin Danau UMM',
+          category: 'elektronik',
+          createdAt: { toDate: () => new Date() },
+          status: 'active',
+          authorName: 'Alex Morgan',
+          authorRole: 'mahasiswa',
+          images: ['https://images.unsplash.com/photo-1600294037681-c80b4cb5b434?w=500&q=80'],
+        },
+        {
+          id: '2',
+          type: 'found',
+          title: 'Kunci Motor Honda',
+          description: 'Ditemukan di bangku panjang parkiran barat.',
+          locationId: 'parkir_barat',
+          locationName: 'Area Parkir Barat',
+          category: 'kunci',
+          createdAt: { toDate: () => new Date(Date.now() - 3600000) },
+          status: 'active',
+          authorName: 'Satpam Gerbang',
+          hasDropOff: true,
+          dropOffStatus: 'received',
+          dropOffLocationName: 'Pos Satpam Utama',
+          images: ['https://images.unsplash.com/photo-1582139329536-e7284fece509?w=500&q=80'],
+        },
+        {
+          id: '3',
+          type: 'lost',
+          title: 'Dompet Kulit Cokelat & KTM',
+          description: 'Tertinggal di meja Perpustakaan lantai 2.',
+          locationId: 'perpus_pusat',
+          locationName: 'Perpustakaan Pusat UMM',
+          category: 'dompet',
+          createdAt: { toDate: () => new Date(Date.now() - 7200000) },
+          status: 'active',
+          authorName: 'Dina Safitri',
+          authorRole: 'mahasiswa',
+          images: ['https://images.unsplash.com/photo-1627123424574-724758594e93?w=500&q=80'],
+        },
       ]);
       setLoading(false);
       setRefreshing(false);
       return;
     }
 
-    const loadReports = async () => {
-      try {
-        const filters = {};
-        if (activeType !== 'all') filters.status = activeType === 'lost' ? 'active' : 'active';
-        
-        const { data, error } = await dbHelpers.getReports(filters);
-        if (error) throw error;
-        
-        let filtered = data || [];
-        
-        // Filter by type if not 'all'
-        if (activeType !== 'all') {
-          filtered = filtered.filter(r => r.type === activeType);
-        }
-        
-        // Filter by category
-        if (selectedCategory) {
-          filtered = filtered.filter(r => r.category === selectedCategory);
-        }
-        
-        // Filter by location
-        if (filters.location) {
-          filtered = filtered.filter(r => r.location_id === filters.location);
-        }
-        
-        setReports(filtered);
-        setLoading(false);
-        setRefreshing(false);
-      } catch (e) {
-        console.error('Error loading reports:', e);
-        setLoading(false);
-        setRefreshing(false);
-      }
-    };
+    fetchReports();
 
-    loadReports();
+    const channel = supabase.channel('public:reports')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => {
+         fetchReports();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [activeType, selectedCategory, filters]);
 
-  const filtered = reports.filter(r =>
-    !searchQuery || r.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    r.description?.toLowerCase().includes(searchQuery.toLowerCase())
+  useEffect(() => {
+    if (resumeEventId > 0 && !USE_MOCK) {
+      const timer = setTimeout(() => {
+        fetchReports({ silent: true });
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [resumeEventId]);
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (preferences?.language === 'English') {
+      if (hour < 12) return 'Good Morning';
+      if (hour < 18) return 'Good Afternoon';
+      return 'Good Evening';
+    }
+    if (hour < 11) return 'Selamat Pagi';
+    if (hour < 15) return 'Selamat Siang';
+    if (hour < 18) return 'Selamat Sore';
+    return 'Selamat Malam';
+  };
+
+  const filtered = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const now = Date.now();
+    const maxAgeMs =
+      filters.dateRange === 'today'
+        ? 24 * 60 * 60 * 1000
+        : filters.dateRange === 'week'
+          ? 7 * 24 * 60 * 60 * 1000
+          : filters.dateRange === 'month'
+            ? 30 * 24 * 60 * 60 * 1000
+            : null;
+
+    return reports.filter((r) => {
+      if (query) {
+        const matchTitle = r.title?.toLowerCase().includes(query);
+        const matchDesc = r.description?.toLowerCase().includes(query);
+        const matchLoc = r.locationName?.toLowerCase().includes(query);
+        if (!matchTitle && !matchDesc && !matchLoc) return false;
+      }
+      if (maxAgeMs) {
+        const createdDate = r.createdAt?.toDate ? r.createdAt.toDate() : null;
+        if (createdDate && now - createdDate.getTime() > maxAgeMs) return false;
+      }
+      return true;
+    });
+  }, [reports, searchQuery, filters.dateRange]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchReports();
+  }, [activeType, selectedCategory, filters]);
+
+  const QUICK_ACTIONS = useMemo(
+    () => [
+      {
+        id: 'report_lost',
+        label: 'Lapor Hilang',
+        icon: 'search',
+        isDark: true,
+        onPress: () => navigation.navigate('CreateReport', { type: 'lost' }),
+      },
+      {
+        id: 'found_photos',
+        label: 'Foto Temuan',
+        icon: 'images-outline',
+        isDark: false,
+        onPress: () => navigation.navigate('FoundPhotos'),
+      },
+      {
+        id: 'drop_off',
+        label: 'Pos Satpam',
+        icon: 'shield-checkmark-outline',
+        isDark: false,
+        onPress: () => {
+          setSelectedCategory(null);
+          setActiveType('found');
+        },
+      },
+      {
+        id: 'status_check',
+        label: 'Status Temuan',
+        icon: 'checkmark-circle-outline',
+        isDark: false,
+        onPress: () => setActiveType('all'),
+      },
+      {
+        id: 'map_campus',
+        label: 'Peta Kampus',
+        icon: 'compass-outline',
+        isDark: false,
+        onPress: () => navigation.navigate('Map'),
+      },
+    ],
+    [navigation]
   );
 
-  const onRefresh = () => { setRefreshing(true); };
+  const renderReportItem = useCallback(
+    ({ item }) => (
+      <ReportCard
+        report={item}
+        onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
+      />
+    ),
+    [navigation]
+  );
 
   const renderHeader = () => (
-    <View>
-      {/* Greeting */}
-      <LinearGradient colors={['#0D1F35', COLORS.background]} style={styles.topBg}>
-        <View style={styles.greeting}>
-          <View>
-            <Text style={styles.greetingText}>Halo, {userProfile?.display_name?.split(' ')[0] || 'Pengguna'} 👋</Text>
-            <Text style={styles.greetingSubtext}>Ada barang yang hilang di kampus?</Text>
+    <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top + 10, 44) }]}>
+      {/* Top Greeting Header (Reference Screen 1) */}
+      <View style={styles.topBar}>
+        <View style={styles.userProfileRow}>
+          <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
+            {userProfile?.photo_url ? (
+              <Image source={{ uri: userProfile.photo_url }} style={styles.avatarImg} />
+            ) : (
+              <Text style={[styles.avatarLetter, { color: colors.textPrimary }]}>
+                {(userProfile?.display_name || 'U')[0].toUpperCase()}
+              </Text>
+            )}
           </View>
-          <TouchableOpacity style={styles.notifBtn} onPress={() => navigation.navigate('Notifications')}>
-            <Ionicons name="notifications-outline" size={22} color={COLORS.textPrimary} />
-            <View style={styles.notifDot} />
-          </TouchableOpacity>
+          <View style={styles.userTexts}>
+            <Text style={[styles.greetingSubtext, { color: colors.textSecondary }]}>{getGreeting()}</Text>
+            <Text style={[styles.greetingName, { color: colors.textPrimary }]}>
+              {userProfile?.display_name || 'Mahasiswa UMM'}
+            </Text>
+          </View>
         </View>
 
-        {/* Search Bar */}
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={20} color={COLORS.textSecondary} />
+        <TouchableOpacity
+          style={[styles.notifBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          onPress={() => navigation.navigate('Notifications')}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="notifications-outline" size={22} color={colors.textPrimary} />
+          {unreadCount > 0 && (
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* Search Bar with Yellow Filter Button */}
+      <View style={styles.searchRow}>
+        <View style={[styles.searchInputWrap, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Ionicons name="search-outline" size={19} color={colors.textMuted} />
           <TextInput
-            style={styles.searchInput}
-            placeholder="Cari barang hilang atau ditemukan..."
-            placeholderTextColor={COLORS.textMuted}
+            style={[styles.searchInput, { color: colors.textPrimary }]}
+            placeholder="Cari barang hilang, kategori, lokasi..."
+            placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
-          <TouchableOpacity onPress={() => setShowFilter(true)}>
-            <Ionicons name="options-outline" size={22} color={COLORS.primary} />
-          </TouchableOpacity>
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+            </TouchableOpacity>
+          ) : null}
         </View>
-      </LinearGradient>
-
-      {/* Stats Row */}
-      <View style={styles.statsRow}>
-        <StatCard icon="alert-circle" color={COLORS.lost} label="Hilang" value={reports.filter(r => r.type === 'lost').length} />
-        <StatCard icon="checkmark-circle" color={COLORS.found} label="Ditemukan" value={reports.filter(r => r.type === 'found').length} />
-        <StatCard icon="shield-checkmark" color={COLORS.accent} label="Selesai" value={reports.filter(r => r.status === 'resolved').length} />
+        <TouchableOpacity
+          style={styles.filterBtn}
+          onPress={() => setShowFilter(true)}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="options-outline" size={20} color="#18181B" />
+        </TouchableOpacity>
       </View>
 
-      {/* Type Tabs */}
-      <View style={styles.tabs}>
-        {TYPE_TABS.map(tab => (
+      {/* Quick Action Grid (5 Horizontal Buttons) */}
+      <View style={styles.quickActionsRow}>
+        {QUICK_ACTIONS.map(action => (
           <TouchableOpacity
-            key={tab.id}
-            style={[styles.tab, activeType === tab.id && styles.tabActive]}
-            onPress={() => setActiveType(tab.id)}
+            key={action.id}
+            style={styles.actionItem}
+            onPress={action.onPress}
+            activeOpacity={0.8}
           >
-            <Ionicons name={tab.icon} size={16} color={activeType === tab.id ? 'white' : COLORS.textSecondary} />
-            <Text style={[styles.tabText, activeType === tab.id && styles.tabTextActive]}>{tab.label}</Text>
+            <View
+              style={[
+                styles.actionIconBox,
+                action.isDark
+                  ? styles.actionIconDark
+                  : [styles.actionIconWhite, { backgroundColor: colors.surface, borderColor: colors.border }],
+              ]}
+            >
+              <Ionicons
+                name={action.icon}
+                size={22}
+                color={action.isDark ? colors.primary : colors.textPrimary}
+              />
+            </View>
+            <Text style={[styles.actionLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+              {action.label}
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Category Filter */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll} contentContainerStyle={{ paddingHorizontal: SPACING.base, gap: SPACING.sm }}>
-        <TouchableOpacity
-          style={[styles.catChip, !selectedCategory && styles.catChipActive]}
-          onPress={() => setSelectedCategory(null)}
-        >
-          <Text style={[styles.catChipText, !selectedCategory && styles.catChipTextActive]}>Semua</Text>
+      {/* Callout / Promo Banner (Reference Screen 1) */}
+      <View style={styles.calloutBanner}>
+        <View style={styles.calloutTextCol}>
+          <View style={styles.calloutBadgePill}>
+            <Text style={styles.calloutBadgePillText}>Info Kampus</Text>
+          </View>
+          <Text style={styles.calloutTitle}>Titipkan Barang Temuan</Text>
+          <Text style={styles.calloutDesc}>
+            Simpan temuan di Pos Satpam terdekat agar aman dan cepat terverifikasi.
+          </Text>
+        </View>
+        <View style={styles.calloutIconBox}>
+          <Ionicons name="shield-checkmark" size={26} color="#18181B" />
+        </View>
+      </View>
+
+      {/* Section: Laporan Terbaru (Nearby Lost Items) */}
+      <View style={styles.sectionHeaderRow}>
+        <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Laporan Terbaru</Text>
+        <TouchableOpacity onPress={() => setActiveType('all')}>
+          <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>Lihat Semua</Text>
         </TouchableOpacity>
-        {CATEGORIES.map(cat => (
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.nearbyScroll}
+      >
+        {reports.slice(0, 5).map(item => (
           <TouchableOpacity
-            key={cat.id}
-            style={[styles.catChip, selectedCategory === cat.id && { backgroundColor: cat.color + '33', borderColor: cat.color }]}
-            onPress={() => setSelectedCategory(selectedCategory === cat.id ? null : cat.id)}
+            key={`nearby-${item.id}`}
+            style={[styles.nearbyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })}
+            activeOpacity={0.85}
           >
-            <Ionicons name={cat.icon} size={14} color={selectedCategory === cat.id ? cat.color : COLORS.textSecondary} />
-            <Text style={[styles.catChipText, selectedCategory === cat.id && { color: cat.color }]}>{cat.name}</Text>
+            {item.images?.length > 0 ? (
+              <Image source={{ uri: item.images[0] }} style={styles.nearbyImage} />
+            ) : (
+              <View style={[styles.nearbyImageFallback, { backgroundColor: colors.surfaceElevated }]}>
+                <Ionicons
+                  name={item.type === 'lost' ? 'search' : 'checkmark-circle'}
+                  size={30}
+                  color={item.type === 'lost' ? colors.lost : colors.found}
+                />
+              </View>
+            )}
+            <View style={styles.nearbyContent}>
+              <Text style={[styles.nearbyTitle, { color: colors.textPrimary }]} numberOfLines={1}>{item.title}</Text>
+              <View style={styles.nearbyLocRow}>
+                <Ionicons name="location-outline" size={12} color={colors.textMuted} />
+                <Text style={[styles.nearbyLocText, { color: colors.textSecondary }]} numberOfLines={1}>
+                  {item.locationName || 'Kampus III UMM'}
+                </Text>
+              </View>
+            </View>
           </TouchableOpacity>
         ))}
       </ScrollView>
 
-      {filters.location && (
-        <View style={styles.activeFilter}>
-          <Ionicons name="location" size={14} color={COLORS.primary} />
-          <Text style={styles.activeFilterText}>Filter lokasi aktif</Text>
-          <TouchableOpacity onPress={() => setFilters(f => ({ ...f, location: null }))}>
-            <Ionicons name="close-circle" size={16} color={COLORS.textSecondary} />
-          </TouchableOpacity>
-        </View>
-      )}
+      {/* Section: Kategori Populer (Trending Categories) */}
+      <View style={styles.sectionHeaderRow}>
+        <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Kategori Populer</Text>
+        <TouchableOpacity onPress={() => setSelectedCategory(null)}>
+          <Text style={[styles.seeAllText, { color: colors.textSecondary }]}>Reset</Text>
+        </TouchableOpacity>
+      </View>
 
-      <Text style={styles.listTitle}>
-        {filtered.length} Laporan {activeType !== 'all' ? (activeType === 'lost' ? 'Hilang' : 'Ditemukan') : ''}
-      </Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryScroll}
+      >
+        <TouchableOpacity
+          style={[
+            styles.catPill,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            !selectedCategory && styles.catPillActive,
+          ]}
+          onPress={() => setSelectedCategory(null)}
+        >
+          <Text style={[styles.catPillText, { color: colors.textSecondary }, !selectedCategory && styles.catPillTextActive]}>
+            Semua
+          </Text>
+        </TouchableOpacity>
+        {CATEGORIES.map(cat => {
+          const isSelected = selectedCategory === cat.id;
+          return (
+            <TouchableOpacity
+              key={cat.id}
+              style={[
+                styles.catPill,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                isSelected && styles.catPillActive,
+              ]}
+              onPress={() => setSelectedCategory(isSelected ? null : cat.id)}
+            >
+              <Ionicons
+                name={cat.icon}
+                size={14}
+                color={isSelected ? '#18181B' : colors.textSecondary}
+              />
+              <Text style={[styles.catPillText, { color: colors.textSecondary }, isSelected && styles.catPillTextActive]}>
+                {cat.name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Feed List Title */}
+      <View style={styles.feedHeaderRow}>
+        <Text style={[styles.feedTitle, { color: colors.textPrimary }]}>
+          {filtered.length} Laporan Kampus
+        </Text>
+      </View>
     </View>
   );
 
-  if (loading) return (
-    <View style={styles.center}>
-      <ActivityIndicator size="large" color={COLORS.primary} />
-    </View>
-  );
+  if (loading) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <FlatList
         data={filtered}
         keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <ReportCard report={item} onPress={() => navigation.navigate('ReportDetail', { reportId: item.id })} />
-        )}
-        ListHeaderComponent={renderHeader}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        renderItem={renderReportItem}
+        ListHeaderComponent={renderHeader()}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="file-tray-outline" size={60} color={COLORS.textMuted} />
-            <Text style={styles.emptyTitle}>Tidak ada laporan</Text>
-            <Text style={styles.emptySubtitle}>Belum ada laporan yang sesuai filter.</Text>
-          </View>
+          fetchError ? (
+            <View style={styles.empty}>
+              <Ionicons
+                name={isOnline ? 'cloud-offline-outline' : 'wifi-outline'}
+                size={52}
+                color={COLORS.textMuted}
+              />
+              <Text style={styles.emptyTitle}>
+                {isOnline ? 'Gagal memuat data' : 'Tidak ada koneksi'}
+              </Text>
+              <Text style={styles.emptySubtitle}>{fetchError}</Text>
+              <TouchableOpacity
+                style={styles.retryBtn}
+                onPress={() => { setLoading(true); fetchReports(); }}
+                disabled={!isOnline}
+              >
+                <Text style={styles.retryBtnText}>Coba Lagi</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Ionicons name="file-tray-outline" size={52} color={COLORS.textMuted} />
+              <Text style={styles.emptyTitle}>Tidak ada laporan</Text>
+              <Text style={styles.emptySubtitle}>Belum ada laporan yang sesuai filter.</Text>
+            </View>
+          )
         }
       />
-
-      {/* FAB */}
-      <TouchableOpacity
-        style={styles.fab}
-        onPress={() => navigation.navigate('CreateReport')}
-        activeOpacity={0.85}
-      >
-        <LinearGradient colors={[COLORS.primary, COLORS.accent]} style={styles.fabGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>
-          <Ionicons name="add" size={28} color="white" />
-        </LinearGradient>
-      </TouchableOpacity>
 
       <FilterModal
         visible={showFilter}
@@ -221,45 +511,346 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
-const StatCard = ({ icon, color, label, value }) => (
-  <View style={[styles.statCard, { borderColor: color + '40' }]}>
-    <Ionicons name={icon} size={22} color={color} />
-    <Text style={[styles.statValue, { color }]}>{value}</Text>
-    <Text style={styles.statLabel}>{label}</Text>
-  </View>
-);
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.background },
-  topBg: { paddingHorizontal: SPACING.base, paddingTop: 55, paddingBottom: SPACING.lg },
-  greeting: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACING.base },
-  greetingText: { fontFamily: TYPOGRAPHY.fontFamily.bold, fontSize: TYPOGRAPHY.sizes.xl, color: COLORS.textPrimary },
-  greetingSubtext: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary, marginTop: 2 },
-  notifBtn: { width: 42, height: 42, borderRadius: 13, backgroundColor: COLORS.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.border },
-  notifDot: { position: 'absolute', top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.lost, borderWidth: 1.5, borderColor: COLORS.background },
-  searchBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: SPACING.md, height: 48, gap: SPACING.sm },
-  searchInput: { flex: 1, color: COLORS.textPrimary, fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.base },
-  statsRow: { flexDirection: 'row', paddingHorizontal: SPACING.base, gap: SPACING.sm, marginTop: SPACING.md, marginBottom: SPACING.sm },
-  statCard: { flex: 1, backgroundColor: COLORS.surface, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', paddingVertical: SPACING.md, gap: 4 },
-  statValue: { fontFamily: TYPOGRAPHY.fontFamily.bold, fontSize: TYPOGRAPHY.sizes.xl },
-  statLabel: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: 10, color: COLORS.textSecondary },
-  tabs: { flexDirection: 'row', paddingHorizontal: SPACING.base, gap: SPACING.sm, marginBottom: SPACING.sm },
-  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: SPACING.sm, borderRadius: RADIUS.md, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
-  tabActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  tabText: { fontFamily: TYPOGRAPHY.fontFamily.medium, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary },
-  tabTextActive: { color: 'white' },
-  categoryScroll: { marginBottom: SPACING.sm },
-  catChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: SPACING.md, paddingVertical: 7, borderRadius: RADIUS.full, backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border },
-  catChipActive: { backgroundColor: COLORS.primary + '33', borderColor: COLORS.primary },
-  catChipText: { fontFamily: TYPOGRAPHY.fontFamily.medium, fontSize: 12, color: COLORS.textSecondary },
-  catChipTextActive: { color: COLORS.primary },
-  activeFilter: { flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: SPACING.base, marginBottom: SPACING.sm, backgroundColor: COLORS.primary + '15', borderRadius: RADIUS.md, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm },
-  activeFilterText: { fontFamily: TYPOGRAPHY.fontFamily.medium, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.primary, flex: 1 },
-  listTitle: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textSecondary, paddingHorizontal: SPACING.base, marginBottom: SPACING.sm },
-  empty: { alignItems: 'center', paddingTop: 60, paddingHorizontal: SPACING['2xl'] },
-  emptyTitle: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textSecondary, marginTop: SPACING.md },
-  emptySubtitle: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textMuted, textAlign: 'center', marginTop: SPACING.xs },
-  fab: { position: 'absolute', bottom: 90, right: SPACING.base, borderRadius: RADIUS.full, overflow: 'hidden' },
-  fabGradient: { width: 60, height: 60, alignItems: 'center', justifyContent: 'center' },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.background,
+  },
+  listContent: {
+    paddingBottom: 110, // Ruang untuk dock floating tab bar
+  },
+  headerContainer: {
+    paddingTop: 54,
+  },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.base,
+    marginBottom: SPACING.base,
+  },
+  userProfileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.surfaceElevated,
+    borderWidth: 1.5,
+    borderColor: COLORS.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImg: {
+    width: '100%',
+    height: '100%',
+  },
+  avatarLetter: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 18,
+    color: COLORS.primaryDark,
+  },
+  userTexts: {
+    justifyContent: 'center',
+  },
+  greetingSubtext: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  greetingName: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 17,
+    color: COLORS.textPrimary,
+  },
+  notifBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOWS.sm,
+  },
+  notifBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 5,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: COLORS.lostDark,
+    borderWidth: 1.5,
+    borderColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notifBadgeText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: 10,
+    lineHeight: 12,
+    color: '#FFFFFF',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACING.base,
+    gap: SPACING.sm,
+    marginBottom: SPACING.base,
+  },
+  searchInputWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING.md,
+    height: 48,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    gap: SPACING.sm,
+    ...SHADOWS.sm,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: 13,
+    color: COLORS.textPrimary,
+  },
+  filterBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOWS.sm,
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.base,
+    marginBottom: SPACING.lg,
+  },
+  actionItem: {
+    alignItems: 'center',
+    width: 62,
+    gap: 6,
+  },
+  actionIconBox: {
+    width: 52,
+    height: 52,
+    borderRadius: RADIUS.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...SHADOWS.sm,
+  },
+  actionIconDark: {
+    backgroundColor: '#18181B',
+  },
+  actionIconWhite: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  actionLabel: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: 11,
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  calloutBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#18181B',
+    marginHorizontal: SPACING.base,
+    borderRadius: 20,
+    padding: SPACING.base,
+    marginBottom: SPACING.lg,
+    ...SHADOWS.md,
+  },
+  calloutTextCol: {
+    flex: 1,
+    paddingRight: SPACING.md,
+  },
+  calloutBadgePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#27272A',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: RADIUS.full,
+    marginBottom: 6,
+  },
+  calloutBadgePillText: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: 10,
+    color: COLORS.primary,
+  },
+  calloutTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 15,
+    color: '#FFFFFF',
+    marginBottom: 4,
+  },
+  calloutDesc: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: 11,
+    color: '#A1A1AA',
+    lineHeight: 16,
+  },
+  calloutIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: SPACING.base,
+    marginBottom: SPACING.md,
+  },
+  sectionTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 17,
+    color: COLORS.textPrimary,
+  },
+  seeAllText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: 12,
+    color: COLORS.primaryDark,
+  },
+  nearbyScroll: {
+    paddingHorizontal: SPACING.base,
+    gap: SPACING.md,
+    paddingBottom: SPACING.base,
+  },
+  nearbyCard: {
+    width: 175,
+    backgroundColor: COLORS.surface,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    overflow: 'hidden',
+    ...SHADOWS.sm,
+  },
+  nearbyImage: {
+    width: '100%',
+    height: 110,
+    backgroundColor: COLORS.surfaceElevated,
+  },
+  nearbyImageFallback: {
+    width: '100%',
+    height: 110,
+    backgroundColor: COLORS.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  nearbyContent: {
+    padding: SPACING.sm + 2,
+    gap: 4,
+  },
+  nearbyTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: 13,
+    color: COLORS.textPrimary,
+  },
+  nearbyLocRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  nearbyLocText: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: 11,
+    color: COLORS.textMuted,
+    flex: 1,
+  },
+  categoryScroll: {
+    paddingHorizontal: SPACING.base,
+    gap: SPACING.sm,
+    paddingBottom: SPACING.base,
+  },
+  catPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOWS.sm,
+  },
+  catPillActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  catPillText: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  catPillTextActive: {
+    color: '#18181B',
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+  },
+  feedHeaderRow: {
+    paddingHorizontal: SPACING.base,
+    marginBottom: SPACING.sm,
+    marginTop: SPACING.xs,
+  },
+  feedTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 16,
+    color: COLORS.textPrimary,
+  },
+  empty: {
+    alignItems: 'center',
+    paddingTop: 50,
+    paddingHorizontal: SPACING['2xl'],
+  },
+  emptyTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.md,
+    color: COLORS.textSecondary,
+    marginTop: SPACING.md,
+  },
+  emptySubtitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: COLORS.textMuted,
+    textAlign: 'center',
+    marginTop: SPACING.xs,
+  },
+  retryBtn: {
+    marginTop: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: 8,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+  },
+  retryBtnText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: '#18181B',
+  },
 });
