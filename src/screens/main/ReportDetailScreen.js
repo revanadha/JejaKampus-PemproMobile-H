@@ -60,7 +60,7 @@ export default function ReportDetailScreen({ route, navigation }) {
     if (!claimAnswer.trim()) { Alert.alert('Jawaban diperlukan'); return; }
     setClaimLoading(true);
     try {
-      const isCorrect = claimAnswer.trim().toLowerCase() === report.verificationAnswer;
+      const isCorrect = claimAnswer.trim().toLowerCase() === report.verification_answer;
       if (!isCorrect) {
         Alert.alert('Jawaban Salah ❌', 'Jawaban verifikasi tidak sesuai. Coba lagi.');
         setClaimLoading(false);
@@ -103,10 +103,10 @@ export default function ReportDetailScreen({ route, navigation }) {
     const existingClaim = report.claimRequests?.[0];
     if (existingClaim?.chatId) {
       navigation.navigate('Chat', {
-        chatId: existingClaim.chatId,
+        chatId: existingClaim.chat_id,
         reportTitle: report.title,
-        otherUserId: existingClaim.userId,
-        otherUserName: existingClaim.userName,
+        otherUserId: existingClaim.user_id,
+        otherUserName: existingClaim.user_name,
       });
     }
   };
@@ -163,14 +163,14 @@ export default function ReportDetailScreen({ route, navigation }) {
             </View>
           </View>
 
-          {/* Meta info */}
-          <View style={styles.metaGrid}>
-            <MetaItem icon="location-outline" label="Lokasi" value={location?.name || report.locationName || '-'} color={COLORS.primary} />
-            <MetaItem icon={category?.icon || 'help-outline'} label="Kategori" value={category?.name || '-'} color={category?.color || COLORS.textSecondary} />
-            {report.color && <MetaItem icon="color-palette-outline" label="Warna" value={report.color} color={COLORS.accent} />}
-            {report.brand && <MetaItem icon="pricetag-outline" label="Merek" value={report.brand} color={COLORS.accent} />}
-            <MetaItem icon="time-outline" label="Dilaporkan" value={report.createdAt ? dayjs(report.createdAt.toDate()).format('D MMM YYYY, HH:mm') : '-'} color={COLORS.textSecondary} />
-          </View>
+           {/* Meta info */}
+           <View style={styles.metaGrid}>
+             <MetaItem icon="location-outline" label="Lokasi" value={location?.name || report.location_name || '-'} color={COLORS.primary} />
+             <MetaItem icon={category?.icon || 'help-outline'} label="Kategori" value={category?.name || '-'} color={category?.color || COLORS.textSecondary} />
+             {report.color && <MetaItem icon="color-palette-outline" label="Warna" value={report.color} color={COLORS.accent} />}
+             {report.brand && <MetaItem icon="pricetag-outline" label="Merek" value={report.brand} color={COLORS.accent} />}
+             <MetaItem icon="time-outline" label="Dilaporkan" value={report.created_at ? dayjs(report.created_at).format('D MMM YYYY, HH:mm') : '-'} color={COLORS.textSecondary} />
+           </View>
 
           {/* Description */}
           {report.description ? (
@@ -187,14 +187,14 @@ export default function ReportDetailScreen({ route, navigation }) {
                 <Ionicons name="shield-checkmark" size={20} color={COLORS.accent} />
                 <Text style={styles.dropOffTitle}>Barang di Pos Satpam</Text>
                 <View style={[styles.dropOffStatusBadge, {
-                  backgroundColor: report.dropOffStatus === 'confirmed' ? COLORS.found + '30' : COLORS.pending + '30'
-                }]}>
-                  <Text style={[styles.dropOffStatusText, { color: report.dropOffStatus === 'confirmed' ? COLORS.found : COLORS.pending }]}>
-                    {report.dropOffStatus === 'confirmed' ? 'Dikonfirmasi' : report.dropOffStatus === 'received' ? 'Sudah Diterima' : 'Menunggu'}
+                   backgroundColor: report.drop_off_status === 'confirmed' ? COLORS.found + '30' : COLORS.pending + '30'
+                 }]}>
+                   <Text style={[styles.dropOffStatusText, { color: report.drop_off_status === 'confirmed' ? COLORS.found : COLORS.pending }]}>
+                     {report.drop_off_status === 'confirmed' ? 'Dikonfirmasi' : report.drop_off_status === 'received' ? 'Sudah Diterima' : 'Menunggu'}
                   </Text>
                 </View>
               </View>
-              <Text style={styles.dropOffLocation}>📍 {dropOffLocation?.name || report.dropOffLocationName}</Text>
+              <Text style={styles.dropOffLocation}>📍 {dropOffLocation?.name || report.drop_off_location_name}</Text>
               <Text style={styles.dropOffHint}>Tunjukkan laporan ini ke petugas untuk mengambil barang.</Text>
             </View>
           )}
@@ -216,8 +216,8 @@ export default function ReportDetailScreen({ route, navigation }) {
               <Ionicons name="person" size={20} color={COLORS.textSecondary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.authorName}>{report.authorName || 'Anonim'}</Text>
-              <Text style={styles.authorRole}>{report.authorRole || 'Pengguna'} · UMM</Text>
+              <Text style={styles.authorName}>{report.author_name || 'Anonim'}</Text>
+              <Text style={styles.authorRole}>{report.author_role || 'Pengguna'} · UMM</Text>
             </View>
             <View style={styles.reportBadge}>
               <Ionicons name="flag-outline" size={16} color={COLORS.textMuted} />
@@ -267,7 +267,7 @@ export default function ReportDetailScreen({ route, navigation }) {
             <Text style={styles.modalSubtitle}>Jawab pertanyaan dari penemu untuk mengklaim barang ini.</Text>
             <View style={styles.questionBox}>
               <Ionicons name="help-circle" size={18} color={COLORS.primary} />
-              <Text style={styles.questionText}>{report.verificationQuestion}</Text>
+              <Text style={styles.questionText}>{report.verification_question}</Text>
             </View>
             <TextInput
               style={styles.answerInput}
