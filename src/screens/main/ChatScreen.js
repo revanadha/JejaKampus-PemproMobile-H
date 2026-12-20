@@ -1,39 +1,39 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View, Text, TextInput, FlatList, TouchableOpacity,
-  StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator,
+  StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator, Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { supabase } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useAppState } from '../../context/AppStateContext';
+import {
+  getMessagesForChat,
+  sendChatMessage,
+  subscribeToChatMessages,
+  unsubscribeChatChannel,
+} from '../../services/chatService';
 import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 import dayjs from 'dayjs';
 
 const INITIAL_MESSAGE_LIMIT = 100;
-
-const mapMessage = (d) => ({
-  id: d.id,
-  text: d.text,
-  senderId: d.sender_id,
-  senderName: d.sender_name,
-  isAnonymous: d.is_anonymous,
-  createdAt: d.created_at ? new Date(d.created_at) : new Date(),
-});
+const POLL_INTERVAL_MS = 5000;
 
 export default function ChatScreen({ route, navigation }) {
-  const { chatId, reportTitle, otherUserName } = route.params;
+  const { chatId, reportId, reportTitle, otherUserName } = route.params || {};
   const { user, userProfile } = useAuth();
   const { colors } = useAppState();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const flatListRef = useRef(null);
   const scrollTimerRef = useRef(null);
+  const realtimeSubscribedRef = useRef(false);
 
   const scheduleScrollToEnd = useCallback(() => {
     if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
@@ -43,83 +43,155 @@ export default function ChatScreen({ route, navigation }) {
     }, 100);
   }, []);
 
-  const fetchMessages = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .eq('chat_id', chatId)
-      .order('created_at', { ascending: false })
-      .limit(INITIAL_MESSAGE_LIMIT);
+  const mergeMessages = useCallback((incomingList) => {
+    let added = false;
+    setMessages((prev) => {
+      const existingIds = new Set(prev.map((m) => m.id));
+      const newOnes = incomingList.filter((m) => m?.id && !existingIds.has(m.id));
+      if (newOnes.length === 0) return prev;
+      added = true;
+      return [...prev, ...newOnes].sort(
+        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+      );
+    });
+    return added;
+  }, []);
 
-    if (!error && data) {
-      setMessages(data.reverse().map(mapMessage));
+  const fetchMessages = useCallback(async ({ silent = false } = {}) => {
+    if (!chatId) {
+      setErrorMsg('Percakapan tidak ditemukan.');
+      setLoading(false);
+      return;
     }
-    setLoading(false);
-    scheduleScrollToEnd();
-  }, [chatId, scheduleScrollToEnd]);
+
+    if (!silent) {
+      setErrorMsg(null);
+    }
+
+    try {
+      const { data, error } = await getMessagesForChat(chatId, { limit: INITIAL_MESSAGE_LIMIT });
+      if (error) {
+        if (!silent) {
+          setErrorMsg(error.message || 'Gagal memuat pesan.');
+        }
+        return;
+      }
+
+      if (silent) {
+        const added = mergeMessages(data || []);
+        if (added) scheduleScrollToEnd();
+      } else {
+        setMessages(data || []);
+        setErrorMsg(null);
+        scheduleScrollToEnd();
+      }
+    } catch (e) {
+      if (!silent) {
+        setErrorMsg(e?.message || 'Periksa koneksi internet Anda lalu coba lagi.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [chatId, mergeMessages, scheduleScrollToEnd]);
 
   useEffect(() => {
     fetchMessages();
 
-    const channel = supabase.channel(`public:messages:${chatId}`)
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'messages', filter: `chat_id=eq.${chatId}` },
-        (payload) => {
-          const incoming = payload?.new;
-          if (!incoming?.id) return;
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === incoming.id)) return prev;
-            return [...prev, mapMessage(incoming)];
-          });
-          scheduleScrollToEnd();
+    if (!chatId) return undefined;
+
+    const isLocal = String(chatId).startsWith('local_chat_');
+    realtimeSubscribedRef.current = false;
+
+    const channel = subscribeToChatMessages(
+      chatId,
+      (incoming) => {
+        if (!incoming?.id) return;
+        const added = mergeMessages([incoming]);
+        if (added) scheduleScrollToEnd();
+      },
+      (status) => {
+        realtimeSubscribedRef.current = status === 'SUBSCRIBED';
+      }
+    );
+
+    let pollTimer = null;
+    if (!isLocal) {
+      pollTimer = setInterval(() => {
+        if (!realtimeSubscribedRef.current) {
+          fetchMessages({ silent: true });
         }
-      )
-      .subscribe();
+      }, POLL_INTERVAL_MS);
+    }
 
     return () => {
-      supabase.removeChannel(channel);
+      if (pollTimer) clearInterval(pollTimer);
+      unsubscribeChatChannel(channel);
+      realtimeSubscribedRef.current = false;
       if (scrollTimerRef.current) {
         clearTimeout(scrollTimerRef.current);
         scrollTimerRef.current = null;
       }
     };
-  }, [chatId, fetchMessages, scheduleScrollToEnd]);
+  }, [chatId, fetchMessages, mergeMessages, scheduleScrollToEnd]);
 
   const sendMessage = useCallback(async () => {
     const text = inputText.trim();
-    if (!text) return;
+    if (!text || sending || !user?.id || !chatId) return;
+
+    setSending(true);
     setInputText('');
+
     try {
-      const msgData = {
-        chat_id: chatId,
+      const { data: inserted, error } = await sendChatMessage({
+        chatId,
         text,
-        sender_id: user.id,
-        sender_name: isAnonymous ? 'Anonim' : userProfile?.display_name,
-        is_anonymous: isAnonymous,
-        type: 'text',
-      };
+        senderId: user.id,
+        senderName: userProfile?.display_name || user?.email?.split('@')[0],
+        isAnonymous,
+      });
 
-      const { data: inserted, error: insertError } = await supabase
-        .from('messages')
-        .insert([msgData])
-        .select()
-        .single();
-      if (insertError) throw insertError;
-
-      if (inserted?.id) {
-        setMessages((prev) => (prev.some((m) => m.id === inserted.id) ? prev : [...prev, mapMessage(inserted)]));
-        scheduleScrollToEnd();
+      if (error || !inserted) {
+        setInputText(text);
+        Alert.alert(
+          'Gagal Mengirim Pesan',
+          error?.message || 'Periksa koneksi internet Anda lalu coba lagi.'
+        );
+        return;
       }
 
-      await supabase.from('chats').update({
-        last_message: text,
-        last_message_time: new Date().toISOString(),
-      }).eq('id', chatId);
+      mergeMessages([inserted]);
+      scheduleScrollToEnd();
     } catch (e) {
-      console.error('Send message error:', e);
+      setInputText(text);
+      Alert.alert(
+        'Gagal Mengirim Pesan',
+        e?.message || 'Periksa koneksi internet Anda lalu coba lagi.'
+      );
+    } finally {
+      setSending(false);
     }
-  }, [inputText, chatId, user?.id, userProfile?.display_name, isAnonymous, scheduleScrollToEnd]);
+  }, [
+    inputText,
+    sending,
+    user?.id,
+    user?.email,
+    userProfile?.display_name,
+    chatId,
+    isAnonymous,
+    mergeMessages,
+    scheduleScrollToEnd,
+  ]);
+
+  const handleOpenReport = useCallback(() => {
+    if (!reportId) return;
+    navigation.navigate('Main', {
+      screen: 'Home',
+      params: {
+        screen: 'ReportDetail',
+        params: { reportId },
+      },
+    });
+  }, [navigation, reportId]);
 
   const renderMessage = useCallback(
     ({ item, index }) => {
@@ -158,6 +230,49 @@ export default function ChatScreen({ route, navigation }) {
     [messages, user?.id, colors]
   );
 
+  if (!chatId) {
+    return (
+      <View style={[styles.container, styles.errorContainer, { backgroundColor: colors.background }]}>
+        <Ionicons name="chatbubble-ellipses-outline" size={44} color={colors.textMuted} />
+        <Text style={[styles.emptyChatText, { color: colors.textPrimary }]}>Percakapan tidak ditemukan</Text>
+        <Text style={[styles.emptyChatSubtext, { color: colors.textSecondary }]}>
+          Kembali ke daftar pesan atau buka ulang laporan terkait.
+        </Text>
+        <TouchableOpacity
+          style={[styles.retryBtn, { backgroundColor: colors.primary }]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+        >
+          <Text style={[styles.retryBtnText, { color: '#1A1916' }]}>Kembali</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const headerContent = (
+    <>
+      <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated }]}>
+        <Ionicons name="person" size={18} color={colors.textSecondary} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.headerName, { color: colors.textPrimary }]} numberOfLines={1}>
+          {otherUserName || 'Pengguna'}
+        </Text>
+        <View style={styles.headerSubRow}>
+          <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
+            Re: {reportTitle || 'Laporan'}
+          </Text>
+          {reportId ? (
+            <Ionicons name="open-outline" size={12} color={colors.textMuted} />
+          ) : null}
+        </View>
+      </View>
+    </>
+  );
+
+  const canSend = Boolean(inputText.trim()) && !sending;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <LinearGradient
@@ -172,19 +287,19 @@ export default function ChatScreen({ route, navigation }) {
         >
           <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
         </TouchableOpacity>
-        <View style={styles.headerInfo}>
-          <View style={[styles.avatar, { backgroundColor: colors.surfaceElevated }]}>
-            <Ionicons name="person" size={18} color={colors.textSecondary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.headerName, { color: colors.textPrimary }]} numberOfLines={1}>
-              {otherUserName}
-            </Text>
-            <Text style={[styles.headerSub, { color: colors.textSecondary }]} numberOfLines={1}>
-              Re: {reportTitle}
-            </Text>
-          </View>
-        </View>
+        {reportId ? (
+          <TouchableOpacity
+            style={styles.headerInfo}
+            onPress={handleOpenReport}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Lihat detail laporan ${reportTitle || ''}`}
+          >
+            {headerContent}
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.headerInfo}>{headerContent}</View>
+        )}
       </LinearGradient>
 
       <KeyboardAvoidingView
@@ -192,14 +307,34 @@ export default function ChatScreen({ route, navigation }) {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         {loading ? (
-          <View style={styles.center}><ActivityIndicator color={colors.primary} /></View>
+          <View style={styles.center}>
+            <ActivityIndicator color={colors.primary} />
+          </View>
+        ) : errorMsg ? (
+          <View style={styles.errorContainer}>
+            <Ionicons name="cloud-offline-outline" size={44} color={colors.lost} />
+            <Text style={[styles.emptyChatText, { color: colors.textPrimary }]}>Gagal Memuat Pesan</Text>
+            <Text style={[styles.emptyChatSubtext, { color: colors.textSecondary }]}>{errorMsg}</Text>
+            <TouchableOpacity
+              style={[styles.retryBtn, { backgroundColor: colors.primary }]}
+              onPress={() => {
+                setLoading(true);
+                fetchMessages();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Coba Lagi"
+            >
+              <Ionicons name="refresh" size={16} color="#1A1916" />
+              <Text style={[styles.retryBtnText, { color: '#1A1916' }]}>Coba Lagi</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <FlatList
             ref={flatListRef}
             data={messages}
-            keyExtractor={item => item.id}
+            keyExtractor={(item) => item.id}
             renderItem={renderMessage}
-            contentContainerStyle={styles.messageList}
+            contentContainerStyle={[styles.messageList, messages.length === 0 && { flexGrow: 1 }]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             initialNumToRender={20}
@@ -233,7 +368,7 @@ export default function ChatScreen({ route, navigation }) {
               { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
               isAnonymous && styles.anonBtnActive,
             ]}
-            onPress={() => setIsAnonymous(prev => !prev)}
+            onPress={() => setIsAnonymous((prev) => !prev)}
             accessibilityRole="button"
             accessibilityLabel={isAnonymous ? 'Matikan mode anonim' : 'Aktifkan mode anonim'}
           >
@@ -254,21 +389,30 @@ export default function ChatScreen({ route, navigation }) {
             onChangeText={setInputText}
             multiline
             maxLength={500}
+            editable={!sending}
           />
           <TouchableOpacity
-            style={[styles.sendBtn, !inputText.trim() && styles.sendBtnDisabled]}
+            style={[styles.sendBtn, !canSend && styles.sendBtnDisabled]}
             onPress={sendMessage}
-            disabled={!inputText.trim()}
+            disabled={!canSend}
             accessibilityRole="button"
             accessibilityLabel="Kirim pesan"
           >
             <LinearGradient
-              colors={inputText.trim() ? [COLORS.gradientStart, COLORS.gradientEnd] : [colors.surfaceElevated, colors.surfaceElevated]}
+              colors={
+                canSend
+                  ? [COLORS.gradientStart, COLORS.gradientEnd]
+                  : [colors.surfaceElevated, colors.surfaceElevated]
+              }
               style={styles.sendGradient}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
             >
-              <Ionicons name="send" size={18} color={inputText.trim() ? '#FFFFFF' : colors.textMuted} />
+              {sending ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : (
+                <Ionicons name="send" size={18} color={canSend ? '#1A1916' : colors.textMuted} />
+              )}
             </LinearGradient>
           </TouchableOpacity>
         </View>
@@ -281,23 +425,27 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACING.base, paddingBottom: SPACING.md, gap: SPACING.md },
   backBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.surface, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  headerInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  headerInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, minHeight: 44 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.surfaceElevated, alignItems: 'center', justifyContent: 'center' },
   headerName: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary },
-  headerSub: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary },
+  headerSubRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  headerSub: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary, flexShrink: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  errorContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACING['2xl'], gap: SPACING.sm },
+  retryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: SPACING.xl, borderRadius: RADIUS.lg, marginTop: SPACING.sm },
+  retryBtnText: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.base, color: '#FFFFFF' },
   messageList: { padding: SPACING.base, paddingBottom: 10 },
   messageBubble: { maxWidth: '80%', marginBottom: SPACING.sm, padding: SPACING.md, borderRadius: 18 },
   myBubble: { alignSelf: 'flex-end', backgroundColor: COLORS.primary, borderBottomRightRadius: 4 },
   theirBubble: { alignSelf: 'flex-start', backgroundColor: COLORS.surface, borderWidth: 1, borderColor: COLORS.border, borderBottomLeftRadius: 4 },
   senderName: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: 11, color: COLORS.primary, marginBottom: 4 },
   messageText: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary },
-  myMessageText: { color: '#FFFFFF' },
+  myMessageText: { color: '#1A1916' },
   messageTime: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: 10, color: COLORS.textMuted, marginTop: 4, alignSelf: 'flex-end' },
-  myMessageTime: { color: 'rgba(255,255,255,0.85)' },
+  myMessageTime: { color: '#3F3829' },
   dateDivider: { textAlign: 'center', fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: 11, color: COLORS.textMuted, marginVertical: SPACING.md, backgroundColor: COLORS.surfaceElevated, alignSelf: 'center', paddingHorizontal: SPACING.md, paddingVertical: 4, borderRadius: RADIUS.full },
-  emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 80 },
-  emptyChatText: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textSecondary, marginTop: SPACING.md },
+  emptyChat: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: SPACING['3xl'] },
+  emptyChatText: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textSecondary, marginTop: SPACING.md, textAlign: 'center' },
   emptyChatSubtext: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textMuted, textAlign: 'center', marginTop: SPACING.xs, paddingHorizontal: SPACING['2xl'] },
   inputBar: { flexDirection: 'row', alignItems: 'flex-end', padding: SPACING.md, backgroundColor: COLORS.surface, borderTopWidth: 1, borderTopColor: COLORS.border, gap: SPACING.sm },
   anonBtn: { width: 44, height: 44, borderRadius: 12, backgroundColor: COLORS.surfaceElevated, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: COLORS.border },

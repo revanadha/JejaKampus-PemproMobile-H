@@ -55,7 +55,8 @@ function ToggleRow({ icon, iconColor, bgColor, label, desc, value, onToggle, las
 }
 
 function SectionTitle({ label }) {
-  return <Text style={styles.sectionLabel}>{label}</Text>;
+  const { colors } = useAppState();
+  return <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>{label}</Text>;
 }
 
 export default function NotificationSettingsScreen({ navigation }) {
@@ -95,20 +96,33 @@ export default function NotificationSettingsScreen({ navigation }) {
 
         {/* Master Switch */}
         <View style={styles.masterWrap}>
-          <LinearGradient
-            colors={prefs.pushAll ? [COLORS.primary + '20', COLORS.primaryDark + '10'] : [colors.surfaceElevated, colors.surfaceElevated]}
-            style={[styles.masterCard, { borderColor: colors.border }]}
+          <View
+            style={[
+              styles.masterCard,
+              {
+                backgroundColor: prefs.pushAll ? colors.heroCard : colors.surfaceElevated,
+                borderColor: colors.border,
+              },
+            ]}
           >
             <View style={styles.masterLeft}>
-              <LinearGradient
-                colors={prefs.pushAll ? [COLORS.gradientStart, COLORS.gradientEnd] : [colors.textMuted, colors.textMuted]}
-                style={styles.masterIcon}
+              <View
+                style={[
+                  styles.masterIcon,
+                  { backgroundColor: prefs.pushAll ? colors.surface : colors.border },
+                ]}
               >
-                <Ionicons name="notifications" size={26} color="white" />
-              </LinearGradient>
+                <Ionicons
+                  name="notifications"
+                  size={24}
+                  color={prefs.pushAll ? colors.heroCardText : colors.textSecondary}
+                />
+              </View>
               <View>
-                <Text style={[styles.masterLabel, { color: colors.textPrimary }]}>Semua Notifikasi</Text>
-                <Text style={[styles.masterDesc, { color: colors.textSecondary }]}>
+                <Text style={[styles.masterLabel, { color: prefs.pushAll ? colors.heroCardText : colors.textPrimary }]}>
+                  Semua Notifikasi
+                </Text>
+                <Text style={[styles.masterDesc, { color: prefs.pushAll ? colors.heroCardSub : colors.textSecondary }]}>
                   {prefs.pushAll ? 'Notifikasi aktif' : 'Notifikasi dimatikan'}
                 </Text>
               </View>
@@ -116,29 +130,29 @@ export default function NotificationSettingsScreen({ navigation }) {
             <Switch
               value={prefs.pushAll}
               onValueChange={() => togglePref('pushAll')}
-              trackColor={{ false: colors.border, true: COLORS.primary + '80' }}
-              thumbColor={prefs.pushAll ? COLORS.primary : colors.textMuted}
+              trackColor={{ false: colors.border, true: colors.primary + '90' }}
+              thumbColor={prefs.pushAll ? colors.primary : colors.textMuted}
             />
-          </LinearGradient>
+          </View>
         </View>
 
-        <View style={{ opacity: prefs.pushAll ? 1 : 0.4, pointerEvents: prefs.pushAll ? 'auto' : 'none' }}>
+        <View style={{ opacity: prefs.pushAll ? 1 : 0.45, pointerEvents: prefs.pushAll ? 'auto' : 'none' }}>
           {/* Aktivitas */}
           <SectionTitle label="AKTIVITAS LAPORAN" />
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <ToggleRow icon="search" iconColor={colors.lost} bgColor={colors.lostLight}
+            <ToggleRow icon="search" iconColor={colors.lostText} bgColor={colors.tintLost}
               label="Laporan Hilang Baru"
               desc="Saat ada laporan barang hilang baru di kampus"
               value={prefs.newLostReport} onToggle={() => togglePref('newLostReport')} />
-            <ToggleRow icon="sparkles" iconColor="#FFD60A" bgColor="#FFD60A20"
+            <ToggleRow icon="sparkles" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Kecocokan Ditemukan"
               desc="Notifikasi saat sistem menemukan barang yang cocok"
               value={prefs.matchFound} onToggle={() => togglePref('matchFound')} />
-            <ToggleRow icon="hand-left" iconColor={colors.accent} bgColor={colors.accent + '20'}
+            <ToggleRow icon="hand-left" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Permintaan Klaim"
               desc="Saat seseorang mengklaim barang laporanmu"
               value={prefs.claimRequest} onToggle={() => togglePref('claimRequest')} />
-            <ToggleRow icon="refresh-circle" iconColor={colors.primary} bgColor={colors.primary + '20'}
+            <ToggleRow icon="refresh-circle" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Pembaruan Status"
               desc="Perubahan status pada laporan aktifmu"
               value={prefs.statusUpdate} onToggle={() => togglePref('statusUpdate')} last />
@@ -147,7 +161,7 @@ export default function NotificationSettingsScreen({ navigation }) {
           {/* Pesan */}
           <SectionTitle label="PESAN" />
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <ToggleRow icon="chatbubble-ellipses" iconColor="#BF5AF2" bgColor="#BF5AF220"
+            <ToggleRow icon="chatbubble-ellipses" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Pesan Baru"
               desc="Saat ada pesan masuk di percakapanmu"
               value={prefs.newMessage} onToggle={() => togglePref('newMessage')} last />
@@ -156,11 +170,11 @@ export default function NotificationSettingsScreen({ navigation }) {
           {/* Lain-lain */}
           <SectionTitle label="LAINNYA" />
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <ToggleRow icon="mail" iconColor={colors.found} bgColor={colors.found + '20'}
+            <ToggleRow icon="mail" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Ringkasan Email"
               desc="Laporan mingguan aktivitas via email"
               value={prefs.emailDigest} onToggle={() => togglePref('emailDigest')} />
-            <ToggleRow icon="information-circle" iconColor={colors.textSecondary} bgColor={colors.surfaceElevated}
+            <ToggleRow icon="information-circle" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Info Sistem"
               desc="Pembaruan aplikasi dan pengumuman"
               value={prefs.systemInfo} onToggle={() => togglePref('systemInfo')} last />
@@ -169,17 +183,17 @@ export default function NotificationSettingsScreen({ navigation }) {
           {/* Suara & Getaran */}
           <SectionTitle label="SUARA & GETARAN" />
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <ToggleRow icon="volume-high" iconColor="#FF9F0A" bgColor="#FF9F0A20"
+            <ToggleRow icon="volume-high" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Suara Notifikasi"
               desc="Putar suara saat notifikasi masuk"
               value={prefs.soundAlert} onToggle={() => togglePref('soundAlert')} />
-            <ToggleRow icon="phone-portrait" iconColor={colors.primary} bgColor={colors.primary + '20'}
+            <ToggleRow icon="phone-portrait" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Getaran"
               desc="Getar saat ada notifikasi baru"
               value={prefs.vibrate} onToggle={() => togglePref('vibrate')} />
-            <ToggleRow icon="moon" iconColor="#5E5CE6" bgColor="#5E5CE620"
+            <ToggleRow icon="moon" iconColor={colors.textPrimary} bgColor={colors.surfaceElevated}
               label="Jam Sunyi"
-              desc="Tunda notifikasi pukul 22.00–07.00"
+              desc="Tunda notifikasi pukul 22.00 sampai 07.00"
               value={prefs.quietHours} onToggle={() => togglePref('quietHours')} last />
           </View>
         </View>
@@ -188,8 +202,8 @@ export default function NotificationSettingsScreen({ navigation }) {
         <SectionTitle label="PENGUJIAN" />
         <View style={[styles.testCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.testHeaderRow}>
-            <View style={[styles.modeBadge, { backgroundColor: colors.primaryLight }]}>
-              <Text style={[styles.modeBadgeText, { color: colors.accent }]}>
+            <View style={[styles.modeBadge, { backgroundColor: colors.tintWarm }]}>
+              <Text style={[styles.modeBadgeText, { color: colors.heroCardText }]}>
                 {runningInExpoGo ? 'Mode Expo Go' : 'Build Mandiri'}
               </Text>
             </View>
@@ -200,14 +214,14 @@ export default function NotificationSettingsScreen({ navigation }) {
               : 'Perangkat mendukung notifikasi push penuh di background dan saat aplikasi ditutup.'}
           </Text>
           <TouchableOpacity
-            style={styles.testBtn}
+            style={[styles.testBtn, { backgroundColor: colors.primary }]}
             onPress={handleTestNotification}
             activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Kirim Tes Notifikasi"
           >
-            <Ionicons name="notifications-outline" size={18} color={COLORS.primary} />
-            <Text style={styles.testBtnText}>Kirim Tes Notifikasi</Text>
+            <Ionicons name="notifications-outline" size={18} color="#1A1916" />
+            <Text style={[styles.testBtnText, { color: '#1A1916' }]}>Kirim Tes Notifikasi</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

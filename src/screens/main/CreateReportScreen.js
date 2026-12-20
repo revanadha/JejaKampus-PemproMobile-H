@@ -19,7 +19,7 @@ import { base64ToArrayBuffer } from '../../utils/storageHelper';
 
 export default function CreateReportScreen({ navigation, route }) {
   const { user, userProfile } = useAuth();
-  const { colors } = useAppState();
+  const { colors, isDarkMode, notifyReportsChanged } = useAppState();
   const { isOnline } = useNetwork();
   const insets = useSafeAreaInsets();
   
@@ -176,7 +176,8 @@ export default function CreateReportScreen({ navigation, route }) {
       // POST dengan access token otomatis dari reportService
       const { data: created, error } = await createReport(reportData);
       if (error) throw new Error(error.message);
-      
+
+      notifyReportsChanged();
       Alert.alert('Berhasil! 🎉', 'Laporan Anda telah dipublikasikan.', [
         { text: 'OK', onPress: () => navigation.goBack() }
       ]);
@@ -245,30 +246,53 @@ export default function CreateReportScreen({ navigation, route }) {
         {/* Camera Sensor & Gallery Action Buttons */}
         <View style={styles.photoActionsRow}>
           <TouchableOpacity
-            style={[styles.photoActionBtn, styles.cameraActionBtn]}
+            style={[
+              styles.photoActionBtn,
+              {
+                backgroundColor: isDarkMode ? colors.primary : '#1A1916',
+                borderColor: isDarkMode ? colors.primary : '#1A1916',
+              },
+            ]}
             onPress={takePhoto}
             activeOpacity={0.85}
           >
-            <View style={styles.photoActionIconWrapCamera}>
-              <Ionicons name="camera" size={20} color="#FFFFFF" />
+            <View
+              style={[
+                styles.photoActionIconWrapCamera,
+                {
+                  backgroundColor: isDarkMode
+                    ? 'rgba(26, 25, 22, 0.14)'
+                    : 'rgba(255, 255, 255, 0.14)',
+                },
+              ]}
+            >
+              <Ionicons name="camera" size={20} color={isDarkMode ? '#1A1916' : '#FFFFFF'} />
             </View>
             <View style={styles.photoActionTextWrap}>
-              <Text style={styles.cameraActionTitle}>Ambil Foto Kamera</Text>
-              <Text style={styles.cameraActionSub}>Buka sensor kamera langsung</Text>
+              <Text style={[styles.cameraActionTitle, { color: isDarkMode ? '#1A1916' : '#FFFFFF' }]}>
+                Ambil Foto Kamera
+              </Text>
+              <Text style={[styles.cameraActionSub, { color: isDarkMode ? '#3F3829' : '#D4D4D8' }]}>
+                Buka sensor kamera langsung
+              </Text>
             </View>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.photoActionBtn, styles.galleryActionBtn]}
+            style={[
+              styles.photoActionBtn,
+              styles.galleryActionBtn,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
             onPress={pickImage}
             activeOpacity={0.85}
           >
-            <View style={styles.photoActionIconWrapGallery}>
-              <Ionicons name="images-outline" size={20} color={COLORS.textPrimary} />
+            <View style={[styles.photoActionIconWrapGallery, { backgroundColor: colors.surfaceElevated }]}>
+              <Ionicons name="images-outline" size={20} color={colors.textPrimary} />
             </View>
             <View style={styles.photoActionTextWrap}>
-              <Text style={styles.galleryActionTitle}>Buka Galeri</Text>
-              <Text style={styles.galleryActionSub}>Pilih foto tersimpan</Text>
+              <Text style={[styles.galleryActionTitle, { color: colors.textPrimary }]}>Buka Galeri</Text>
+              <Text style={[styles.galleryActionSub, { color: colors.textSecondary }]}>Pilih foto tersimpan</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -294,28 +318,46 @@ export default function CreateReportScreen({ navigation, route }) {
         )}
 
         {/* Basic Info */}
-        <Text style={styles.sectionTitle}>📋 Informasi Dasar</Text>
+        <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>Informasi Dasar</Text>
         <InputField label="Judul Singkat *" placeholder="cth: HP Samsung Galaxy A54 warna hitam" value={form.title} onChangeText={v => update('title', v)} />
         <TextAreaField label="Deskripsi Lengkap" placeholder="Deskripsikan barang secara detail..." value={form.description} onChangeText={v => update('description', v)} />
 
         {/* Category */}
-        <Text style={styles.label}>Kategori *</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Kategori *</Text>
         <View style={styles.categoryGrid}>
-          {CATEGORIES.map(cat => (
-            <TouchableOpacity
-              key={cat.id}
-              style={[styles.catCard, form.category === cat.id && { borderColor: cat.color, backgroundColor: cat.color + '20' }]}
-              onPress={() => update('category', cat.id)}
-            >
-              <Ionicons name={cat.icon} size={22} color={form.category === cat.id ? cat.color : COLORS.textSecondary} />
-              <Text style={[styles.catCardText, form.category === cat.id && { color: cat.color }]}>{cat.name}</Text>
-            </TouchableOpacity>
-          ))}
+          {CATEGORIES.map(cat => {
+            const active = form.category === cat.id;
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                style={[
+                  styles.catCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                  active && { borderColor: colors.primary, backgroundColor: colors.tintWarm },
+                ]}
+                onPress={() => update('category', cat.id)}
+              >
+                <Ionicons
+                  name={cat.icon}
+                  size={22}
+                  color={active ? colors.primaryDark : colors.textSecondary}
+                />
+                <Text
+                  style={[
+                    styles.catCardText,
+                    { color: active ? colors.primaryDark : colors.textSecondary },
+                  ]}
+                >
+                  {cat.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* Location */}
-        <Text style={styles.label}>Lokasi Terakhir Terlihat *</Text>
-        <Text style={styles.locationHint}>Ketuk salah satu titik di peta untuk memilih lokasi.</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Lokasi Terakhir Terlihat *</Text>
+        <Text style={[styles.locationHint, { color: colors.textMuted }]}>Ketuk salah satu titik di peta untuk memilih lokasi.</Text>
         <LocationPickerMap
           selectedId={form.locationId}
           onSelect={(locationId) => update('locationId', locationId)}
@@ -324,24 +366,47 @@ export default function CreateReportScreen({ navigation, route }) {
           <Ionicons
             name={selectedLocation ? 'location' : 'location-outline'}
             size={16}
-            color={selectedLocation ? COLORS.primary : COLORS.textMuted}
+            color={selectedLocation ? colors.primary : colors.textMuted}
           />
-          <Text style={[styles.selectedLocationText, !selectedLocation && styles.selectedLocationTextEmpty]}>
+          <Text
+            style={[
+              styles.selectedLocationText,
+              { color: selectedLocation ? colors.textPrimary : colors.textMuted },
+            ]}
+          >
             {selectedLocation ? `Titik dipilih: ${selectedLocation.name}` : 'Belum ada titik lokasi dipilih'}
           </Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: SPACING.base }}>
           <View style={{ flexDirection: 'row', gap: SPACING.sm, paddingHorizontal: SPACING.base }}>
-            {CAMPUS_LOCATIONS.filter(l => !l.isDropOff).map(loc => (
-              <TouchableOpacity
-                key={loc.id}
-                style={[styles.locChip, form.locationId === loc.id && styles.locChipActive]}
-                onPress={() => update('locationId', loc.id)}
-              >
-                <Ionicons name="location-outline" size={14} color={form.locationId === loc.id ? 'white' : COLORS.textSecondary} />
-                <Text style={[styles.locChipText, form.locationId === loc.id && { color: 'white' }]}>{loc.name}</Text>
-              </TouchableOpacity>
-            ))}
+            {CAMPUS_LOCATIONS.filter(l => !l.isDropOff).map(loc => {
+              const active = form.locationId === loc.id;
+              return (
+                <TouchableOpacity
+                  key={loc.id}
+                  style={[
+                    styles.locChip,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                    active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                  ]}
+                  onPress={() => update('locationId', loc.id)}
+                >
+                  <Ionicons
+                    name="location-outline"
+                    size={14}
+                    color={active ? '#1A1916' : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.locChipText,
+                      { color: active ? '#1A1916' : colors.textSecondary },
+                    ]}
+                  >
+                    {loc.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </ScrollView>
 
@@ -358,9 +423,9 @@ export default function CreateReportScreen({ navigation, route }) {
         {/* Found-specific fields */}
         {type === 'found' && (
           <>
-            <View style={styles.infoBox}>
-              <Ionicons name="shield-outline" size={16} color={COLORS.accent} />
-              <Text style={styles.infoBoxText}>Detail tersembunyi dan pertanyaan verifikasi membantu memastikan klaim dari pemilik asli.</Text>
+            <View style={[styles.infoBox, { backgroundColor: colors.tintWarm, borderColor: colors.border }]}>
+              <Ionicons name="shield-outline" size={16} color={colors.heroCardText} />
+              <Text style={[styles.infoBoxText, { color: colors.heroCardText }]}>Detail tersembunyi dan pertanyaan verifikasi membantu memastikan klaim dari pemilik asli.</Text>
             </View>
 
             <TextAreaField
@@ -383,45 +448,68 @@ export default function CreateReportScreen({ navigation, route }) {
             />
 
             {/* Drop-off toggle */}
-            <View style={styles.switchRow}>
-              <View>
-                <Text style={styles.switchLabel}>Titipkan ke Pos Satpam?</Text>
-                <Text style={styles.switchSub}>Barang akan disimpan di pos keamanan kampus</Text>
+            <View style={[styles.switchRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <View style={{ flex: 1, paddingRight: SPACING.sm }}>
+                <Text style={[styles.switchLabel, { color: colors.textPrimary }]}>Titipkan ke Pos Satpam?</Text>
+                <Text style={[styles.switchSub, { color: colors.textSecondary }]}>Barang akan disimpan di pos keamanan kampus</Text>
               </View>
               <Switch
                 value={useDropOff}
                 onValueChange={setUseDropOff}
-                trackColor={{ true: COLORS.accent }}
-                thumbColor="white"
+                trackColor={{ false: colors.border, true: colors.primary + '88' }}
+                thumbColor={useDropOff ? colors.primary : colors.textMuted}
               />
             </View>
 
             {useDropOff && (
               <View style={{ marginBottom: SPACING.base }}>
-                <Text style={styles.label}>Pilih Pos Satpam</Text>
-                {dropOffLocations.map(loc => (
-                  <TouchableOpacity
-                    key={loc.id}
-                    style={[styles.dropOffOption, dropOffLocationId === loc.id && styles.dropOffOptionActive]}
-                    onPress={() => setDropOffLocationId(loc.id)}
-                  >
-                    <Ionicons name="shield-checkmark-outline" size={18} color={dropOffLocationId === loc.id ? COLORS.accent : COLORS.textSecondary} />
-                    <Text style={[styles.dropOffText, dropOffLocationId === loc.id && { color: COLORS.accent }]}>{loc.name}</Text>
-                    {dropOffLocationId === loc.id && <Ionicons name="checkmark-circle" size={18} color={COLORS.accent} />}
-                  </TouchableOpacity>
-                ))}
+                <Text style={[styles.label, { color: colors.textSecondary }]}>Pilih Pos Satpam</Text>
+                {dropOffLocations.map(loc => {
+                  const active = dropOffLocationId === loc.id;
+                  return (
+                    <TouchableOpacity
+                      key={loc.id}
+                      style={[
+                        styles.dropOffOption,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                        active && { borderColor: colors.primary, backgroundColor: colors.tintWarm },
+                      ]}
+                      onPress={() => setDropOffLocationId(loc.id)}
+                    >
+                      <Ionicons
+                        name="shield-checkmark-outline"
+                        size={18}
+                        color={active ? colors.primaryDark : colors.textSecondary}
+                      />
+                      <Text
+                        style={[
+                          styles.dropOffText,
+                          { color: active ? colors.primaryDark : colors.textPrimary },
+                        ]}
+                      >
+                        {loc.name}
+                      </Text>
+                      {active && <Ionicons name="checkmark-circle" size={18} color={colors.primaryDark} />}
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             )}
           </>
         )}
 
         {/* Anonymous toggle */}
-        <View style={styles.switchRow}>
-          <View>
-            <Text style={styles.switchLabel}>Posting Anonim</Text>
-            <Text style={styles.switchSub}>Nama Anda tidak akan ditampilkan</Text>
+        <View style={[styles.switchRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={{ flex: 1, paddingRight: SPACING.sm }}>
+            <Text style={[styles.switchLabel, { color: colors.textPrimary }]}>Posting Anonim</Text>
+            <Text style={[styles.switchSub, { color: colors.textSecondary }]}>Nama Anda tidak akan ditampilkan</Text>
           </View>
-          <Switch value={isAnonymous} onValueChange={setIsAnonymous} trackColor={{ true: COLORS.primary }} thumbColor="white" />
+          <Switch
+            value={isAnonymous}
+            onValueChange={setIsAnonymous}
+            trackColor={{ false: colors.border, true: colors.primary + '88' }}
+            thumbColor={isAnonymous ? colors.primary : colors.textMuted}
+          />
         </View>
 
         {/* Submit */}
@@ -445,23 +533,43 @@ export default function CreateReportScreen({ navigation, route }) {
   );
 }
 
-const InputField = ({ label, ...props }) => (
-  <View style={styles.inputGroup}>
-    {label && <Text style={styles.label}>{label}</Text>}
-    <View style={styles.inputWrapper}>
-      <TextInput style={styles.input} placeholderTextColor={COLORS.textMuted} {...props} />
+const InputField = ({ label, ...props }) => {
+  const { colors } = useAppState();
+  return (
+    <View style={styles.inputGroup}>
+      {label && <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>}
+      <View style={[styles.inputWrapper, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <TextInput
+          style={[styles.input, { color: colors.textPrimary }]}
+          placeholderTextColor={colors.textMuted}
+          {...props}
+        />
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
-const TextAreaField = ({ label, ...props }) => (
-  <View style={styles.inputGroup}>
-    {label && <Text style={styles.label}>{label}</Text>}
-    <View style={[styles.inputWrapper, { height: 100, alignItems: 'flex-start', paddingVertical: SPACING.sm }]}>
-      <TextInput style={[styles.input, { height: 80 }]} placeholderTextColor={COLORS.textMuted} multiline {...props} />
+const TextAreaField = ({ label, ...props }) => {
+  const { colors } = useAppState();
+  return (
+    <View style={styles.inputGroup}>
+      {label && <Text style={[styles.label, { color: colors.textSecondary }]}>{label}</Text>}
+      <View
+        style={[
+          styles.inputWrapper,
+          { backgroundColor: colors.surface, borderColor: colors.border, height: 100, alignItems: 'flex-start', paddingVertical: SPACING.sm },
+        ]}
+      >
+        <TextInput
+          style={[styles.input, { color: colors.textPrimary, height: 80, textAlignVertical: 'top' }]}
+          placeholderTextColor={colors.textMuted}
+          multiline
+          {...props}
+        />
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLORS.background },

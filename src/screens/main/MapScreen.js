@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Platform,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabase';
 import { getReports } from '../../services/reportService';
@@ -74,12 +75,13 @@ const buildMapHtml = () => `<!DOCTYPE html>
 </html>`;
 
 export default function MapScreen() {
-  const { colors } = useAppState();
+  const { colors, reportsVersion } = useAppState();
   const insets = useSafeAreaInsets();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('all');
   const webViewRef = useRef(null);
+  const hasMountedRef = useRef(false);
 
   const fetchReports = useCallback(async () => {
     try {
@@ -112,9 +114,13 @@ export default function MapScreen() {
 
   useEffect(() => {
     fetchReports();
+    hasMountedRef.current = true;
 
     const channel = supabase.channel('public:reports_map')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'reports' }, (payload) => {
+        if (payload?.eventType === 'DELETE' && payload?.old?.id) {
+          setReports((prev) => prev.filter((r) => r.id !== payload.old.id));
+        }
         fetchReports();
       })
       .subscribe();
@@ -123,6 +129,20 @@ export default function MapScreen() {
       supabase.removeChannel(channel);
     };
   }, [fetchReports]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (hasMountedRef.current) {
+        fetchReports();
+      }
+    }, [fetchReports])
+  );
+
+  useEffect(() => {
+    if (reportsVersion > 0) {
+      fetchReports();
+    }
+  }, [reportsVersion, fetchReports]);
 
   const filteredReports = useMemo(
     () => reports.filter(r => activeFilter === 'all' || r.type === activeFilter),

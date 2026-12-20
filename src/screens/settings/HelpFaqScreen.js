@@ -2,58 +2,67 @@ import React, { useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity, Linking,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppState } from '../../context/AppStateContext';
+import { TYPOGRAPHY, SPACING, RADIUS } from '../../constants/theme';
 
-function Header({ title, onBack }) {
-  return (
-    <LinearGradient colors={[COLORS.headerBackground, COLORS.background]} style={styles.header}>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-        <Ionicons name="arrow-back" size={22} color={COLORS.textPrimary} />
-      </TouchableOpacity>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <View style={{ width: 40 }} />
-    </LinearGradient>
-  );
-}
-
-function SectionTitle({ label }) {
-  return <Text style={styles.sectionLabel}>{label}</Text>;
-}
-
-function FaqItem({ q, a }) {
+function FaqItem({ q, a, last, colors }) {
   const [open, setOpen] = useState(false);
   return (
     <TouchableOpacity
-      style={[styles.faqItem, open && styles.faqItemOpen]}
-      onPress={() => setOpen(!open)}
-      activeOpacity={0.8}
+      style={[
+        styles.faqItem,
+        !last && { borderBottomWidth: 1, borderBottomColor: colors.borderLight },
+        open && { backgroundColor: colors.tintWarm + '66' },
+      ]}
+      onPress={() => setOpen((prev) => !prev)}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityLabel={q}
     >
       <View style={styles.faqHeader}>
-        <Text style={[styles.faqQ, open && { color: COLORS.primary }]}>{q}</Text>
+        <Text
+          style={[
+            styles.faqQ,
+            { color: open ? colors.primaryDark : colors.textPrimary },
+          ]}
+        >
+          {q}
+        </Text>
         <Ionicons
           name={open ? 'chevron-up' : 'chevron-down'}
-          size={16}
-          color={open ? COLORS.primary : COLORS.textMuted}
+          size={18}
+          color={open ? colors.primaryDark : colors.textMuted}
         />
       </View>
-      {open && <Text style={styles.faqA}>{a}</Text>}
+      {open ? (
+        <Text style={[styles.faqA, { color: colors.textSecondary }]}>{a}</Text>
+      ) : null}
     </TouchableOpacity>
   );
 }
 
-function ContactCard({ icon, iconColor, bgColor, label, value, onPress }) {
+function ContactCard({ icon, label, value, onPress, colors }) {
   return (
-    <TouchableOpacity style={styles.contactCard} onPress={onPress} activeOpacity={0.8}>
-      <View style={[styles.contactIcon, { backgroundColor: bgColor }]}>
-        <Ionicons name={icon} size={22} color={iconColor} />
+    <TouchableOpacity
+      style={[styles.contactCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+      onPress={onPress}
+      activeOpacity={0.75}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <View style={[styles.contactIcon, { backgroundColor: colors.surfaceElevated }]}>
+        <Ionicons name={icon} size={20} color={colors.textPrimary} />
       </View>
       <View style={styles.contactInfo}>
-        <Text style={styles.contactLabel}>{label}</Text>
-        <Text style={styles.contactValue}>{value}</Text>
+        <Text style={[styles.contactLabel, { color: colors.textPrimary }]}>{label}</Text>
+        <Text style={[styles.contactValue, { color: colors.textSecondary }]} numberOfLines={2}>
+          {value}
+        </Text>
       </View>
-      <Ionicons name="open-outline" size={16} color={COLORS.textMuted} />
+      <Ionicons name="open-outline" size={16} color={colors.textMuted} />
     </TouchableOpacity>
   );
 }
@@ -61,187 +70,293 @@ function ContactCard({ icon, iconColor, bgColor, label, value, onPress }) {
 const FAQS = [
   {
     q: 'Bagaimana cara melaporkan barang hilang?',
-    a: 'Buka halaman Beranda, klik tombol "+" di tengah, pilih "Barang Hilang", isi detail barang termasuk foto dan lokasi terakhir ditemukan.',
+    a: 'Buka halaman Beranda, tekan tombol "+" di tengah bar bawah atau tombol "Lapor Hilang", lalu isi detail barang, foto, dan lokasi terakhir.',
   },
   {
     q: 'Bagaimana jika ada yang mengklaim barang saya?',
-    a: 'Kamu akan mendapat notifikasi. Verifikasi klaim dengan mencocokkan ciri-ciri barang, lalu hubungi melalui fitur pesan untuk mengatur penyerahan.',
+    a: 'Kamu akan mendapat notifikasi dan pesan baru. Cocokkan ciri barang melalui chat sebelum menyerahkan barang di area kampus atau Pos Satpam.',
   },
   {
-    q: 'Berapa lama laporan aktif?',
-    a: 'Laporan aktif selama 30 hari. Setelah itu akan diarsip otomatis, namun kamu bisa mengaktifkan kembali dari menu profil.',
+    q: 'Apa bedanya "Tandai Ditemukan" dan "Hapus Permanen"?',
+    a: 'Tandai Ditemukan memindahkan laporan ke kategori Laporan Temuan dengan status Selesai. Hapus Permanen menghapus laporan dari database.',
   },
   {
-    q: 'Apakah data saya aman?',
-    a: 'Ya. Data login tersimpan terenkripsi menggunakan Keychain/Keystore perangkat. Kami tidak pernah menyimpan password dalam format plain text.',
+    q: 'Apakah data akun saya aman?',
+    a: 'Ya. Sesi login disimpan lokal menggunakan penyimpanan terenkripsi perangkat dan autentikasi dikelola oleh Supabase.',
   },
   {
-    q: 'Bagaimana cara menghubungi penemu barang?',
-    a: 'Klik laporan temuan yang relevan, lalu tekan tombol "Hubungi". Chat langsung tersedia setelah admin memverifikasi klaim.',
+    q: 'Bagaimana cara menghubungi pelapor atau penemu?',
+    a: 'Buka detail laporan yang relevan, lalu tekan tombol "Hubungi Pelapor" atau "Klaim Barang Ini" untuk memulai chat langsung.',
   },
   {
     q: 'Siapa yang bisa menggunakan JejaKampus?',
-    a: 'JejaKampus hanya untuk sivitas akademika UMM — mahasiswa, dosen, dan karyawan dengan email resmi UMM (@umm.ac.id).',
+    a: 'JejaKampus ditujukan untuk sivitas akademika UMM (mahasiswa, dosen, dan karyawan) dengan email resmi UMM.',
   },
 ];
 
 export default function HelpFaqScreen({ navigation }) {
+  const { colors } = useAppState();
+  const insets = useSafeAreaInsets();
+
+  const guides = [
+    {
+      icon: 'add-circle-outline',
+      label: 'Buat Laporan',
+      desc: 'Catat barang hilang atau temuan',
+      onPress: () => navigation.navigate('CreateReport'),
+    },
+    {
+      icon: 'search-outline',
+      label: 'Cari Barang',
+      desc: 'Telusuri laporan aktif kampus',
+      onPress: () => navigation.navigate('Main', { screen: 'Home' }),
+    },
+    {
+      icon: 'chatbubbles-outline',
+      label: 'Kirim Pesan',
+      desc: 'Hubungi pelapor atau penemu',
+      onPress: () => navigation.navigate('Main', { screen: 'Chats' }),
+    },
+    {
+      icon: 'compass-outline',
+      label: 'Lihat Peta',
+      desc: 'Cek titik lokasi laporan',
+      onPress: () => navigation.navigate('Main', { screen: 'Map' }),
+    },
+  ];
+
   return (
-    <View style={styles.container}>
-      <Header title="Bantuan & FAQ" onBack={() => navigation.goBack()} />
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: Math.max(insets.top + 10, 44),
+            backgroundColor: colors.background,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: colors.surface, borderColor: colors.border }]}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Kembali"
+        >
+          <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Bantuan & FAQ</Text>
+        <View style={{ width: 44 }} />
+      </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}>
-
-        {/* Search placeholder */}
-        <View style={styles.searchHero}>
-          <LinearGradient colors={[COLORS.primary + '15', COLORS.primaryDark + '08']} style={styles.searchHeroInner}>
-            <Ionicons name="help-buoy" size={36} color={COLORS.primary} />
-            <Text style={styles.searchHeroTitle}>Apa yang bisa kami bantu?</Text>
-            <Text style={styles.searchHeroDesc}>
-              Temukan jawaban dari pertanyaan yang sering diajukan di bawah ini
-            </Text>
-          </LinearGradient>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 32, 48) }}
+      >
+        <View style={[styles.heroCard, { backgroundColor: colors.tintWarm }]}>
+          <Ionicons name="help-buoy-outline" size={32} color={colors.heroCardText} />
+          <Text style={[styles.heroTitle, { color: colors.heroCardText }]}>
+            Ada yang bisa kami bantu?
+          </Text>
+          <Text style={[styles.heroDesc, { color: colors.heroCardSub }]}>
+            Temukan panduan penggunaan JejaKampus dan jawaban atas pertanyaan umum.
+          </Text>
         </View>
 
-        {/* FAQ List */}
-        <SectionTitle label="PERTANYAAN UMUM" />
-        <View style={styles.faqCard}>
-          {FAQS.map((faq, i) => (
-            <FaqItem key={i} q={faq.q} a={faq.a} />
-          ))}
-        </View>
-
-        {/* Panduan Cepat */}
-        <SectionTitle label="PANDUAN CEPAT" />
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>Panduan Cepat</Text>
         <View style={styles.guideGrid}>
-          {[
-            { icon: 'add-circle', color: COLORS.primary, label: 'Buat Laporan', desc: 'Cara melaporkan barang' },
-            { icon: 'search', color: COLORS.accent, label: 'Cari Barang', desc: 'Temukan laporan yang cocok' },
-            { icon: 'chatbubbles', color: '#BF5AF2', label: 'Kirim Pesan', desc: 'Hubungi penemu/pemilik' },
-            { icon: 'map', color: '#FF9F0A', label: 'Lihat Peta', desc: 'Titik lokasi laporan' },
-          ].map((item, i) => (
-            <TouchableOpacity key={i} style={styles.guideCard} activeOpacity={0.8}>
-              <View style={[styles.guideIcon, { backgroundColor: item.color + '20' }]}>
-                <Ionicons name={item.icon} size={26} color={item.color} />
+          {guides.map((item) => (
+            <TouchableOpacity
+              key={item.label}
+              style={[styles.guideCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              onPress={item.onPress}
+              activeOpacity={0.75}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.label}: ${item.desc}`}
+            >
+              <View style={[styles.guideIcon, { backgroundColor: colors.surfaceElevated }]}>
+                <Ionicons name={item.icon} size={22} color={colors.textPrimary} />
               </View>
-              <Text style={styles.guideLabel}>{item.label}</Text>
-              <Text style={styles.guideDesc}>{item.desc}</Text>
+              <Text style={[styles.guideLabel, { color: colors.textPrimary }]}>{item.label}</Text>
+              <Text style={[styles.guideDesc, { color: colors.textSecondary }]}>{item.desc}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* Kontak */}
-        <SectionTitle label="HUBUNGI KAMI" />
-        <View style={styles.contactList}>
-          <ContactCard
-            icon="mail" iconColor={COLORS.primary} bgColor={COLORS.primary + '20'}
-            label="Email Dukungan" value="support@jejakampus.umm.ac.id"
-            onPress={() => Linking.openURL('mailto:support@jejakampus.umm.ac.id')}
-          />
-          <ContactCard
-            icon="logo-whatsapp" iconColor={COLORS.found} bgColor={COLORS.found + '20'}
-            label="WhatsApp Admin" value="+62 812-3456-7890"
-            onPress={() => Linking.openURL('https://wa.me/6281234567890')}
-          />
-          <ContactCard
-            icon="globe-outline" iconColor="#FF9F0A" bgColor="#FF9F0A20"
-            label="Website UMM" value="www.umm.ac.id"
-            onPress={() => Linking.openURL('https://www.umm.ac.id')}
-          />
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>Pertanyaan Umum</Text>
+        <View style={[styles.faqCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {FAQS.map((faq, i) => (
+            <FaqItem
+              key={faq.q}
+              q={faq.q}
+              a={faq.a}
+              last={i === FAQS.length - 1}
+              colors={colors}
+            />
+          ))}
         </View>
 
+        <Text style={[styles.sectionLabel, { color: colors.textPrimary }]}>Hubungi Tim</Text>
+        <View style={styles.contactList}>
+          <ContactCard
+            icon="mail-outline"
+            label="Email Dukungan"
+            value="revansa888@webmail.umm.ac.id"
+            onPress={() => Linking.openURL('mailto:revansa888@webmail.umm.ac.id bayuadi@webmail.umm.ac.id')}
+            colors={colors}
+          />
+          <ContactCard
+            icon="globe-outline"
+            label="Website UMM"
+            value="www.umm.ac.id"
+            onPress={() => Linking.openURL('https://www.umm.ac.id')}
+            colors={colors}
+          />
+        </View>
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1 },
   header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 55, paddingBottom: SPACING.md, paddingHorizontal: SPACING.base,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: SPACING.md,
+    paddingHorizontal: SPACING.base,
   },
   backBtn: {
-    width: 40, height: 40, borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surfaceElevated,
-    alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: COLORS.border,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   headerTitle: {
     fontFamily: TYPOGRAPHY.fontFamily.semiBold,
-    fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textPrimary,
+    fontSize: TYPOGRAPHY.sizes.lg,
   },
 
-  searchHero: { padding: SPACING.base, paddingTop: SPACING.lg },
-  searchHeroInner: {
-    alignItems: 'center', gap: SPACING.sm,
-    padding: SPACING.xl, borderRadius: RADIUS.xl,
-    borderWidth: 1, borderColor: COLORS.border,
-  },
-  searchHeroTitle: {
-    fontFamily: TYPOGRAPHY.fontFamily.bold,
-    fontSize: TYPOGRAPHY.sizes.lg, color: COLORS.textPrimary,
+  heroCard: {
+    marginHorizontal: SPACING.base,
     marginTop: SPACING.sm,
+    padding: SPACING.lg,
+    borderRadius: 22,
+    gap: 6,
   },
-  searchHeroDesc: {
+  heroTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: TYPOGRAPHY.sizes.lg,
+    marginTop: 4,
+  },
+  heroDesc: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary,
-    textAlign: 'center', lineHeight: 20,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    lineHeight: 20,
   },
 
   sectionLabel: {
-    fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textMuted, letterSpacing: 1,
-    marginTop: SPACING.xl, marginBottom: SPACING.sm,
-    marginLeft: SPACING.base + 4,
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: 16,
+    marginTop: SPACING.xl,
+    marginBottom: SPACING.sm,
+    marginHorizontal: SPACING.base,
+  },
+
+  guideGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: SPACING.base,
+    gap: SPACING.sm,
+  },
+  guideCard: {
+    width: '48.5%',
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: SPACING.md,
+    gap: 6,
+    minHeight: 112,
+  },
+  guideIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guideLabel: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.base,
+    marginTop: 2,
+  },
+  guideDesc: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.xs,
+    lineHeight: 16,
   },
 
   faqCard: {
     marginHorizontal: SPACING.base,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
+    borderRadius: 18,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   faqItem: {
-    paddingHorizontal: SPACING.base, paddingVertical: SPACING.md,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border,
+    paddingHorizontal: SPACING.base,
+    paddingVertical: SPACING.md,
+    minHeight: 52,
+    justifyContent: 'center',
   },
-  faqItemOpen: { backgroundColor: COLORS.primary + '05' },
-  faqHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: SPACING.sm },
+  faqHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
   faqQ: {
     fontFamily: TYPOGRAPHY.fontFamily.medium,
-    fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary,
-    flex: 1, lineHeight: 22,
+    fontSize: TYPOGRAPHY.sizes.base,
+    flex: 1,
+    lineHeight: 22,
   },
   faqA: {
     fontFamily: TYPOGRAPHY.fontFamily.regular,
-    fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary,
-    marginTop: SPACING.sm, lineHeight: 20,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    marginTop: SPACING.sm,
+    lineHeight: 20,
   },
 
-  guideGrid: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    paddingHorizontal: SPACING.base, gap: SPACING.sm,
+  contactList: {
+    marginHorizontal: SPACING.base,
+    gap: SPACING.sm,
   },
-  guideCard: {
-    width: '47.5%',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-    padding: SPACING.md, alignItems: 'center', gap: 6,
-  },
-  guideIcon: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  guideLabel: { fontFamily: TYPOGRAPHY.fontFamily.semiBold, fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary },
-  guideDesc: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.xs, color: COLORS.textMuted, textAlign: 'center' },
-
-  contactList: { marginHorizontal: SPACING.base, gap: SPACING.sm },
   contactCard: {
-    flexDirection: 'row', alignItems: 'center',
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl, borderWidth: 1, borderColor: COLORS.border,
-    padding: SPACING.md, gap: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: SPACING.md,
+    gap: SPACING.md,
+    minHeight: 68,
   },
-  contactIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  contactIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   contactInfo: { flex: 1 },
-  contactLabel: { fontFamily: TYPOGRAPHY.fontFamily.medium, fontSize: TYPOGRAPHY.sizes.base, color: COLORS.textPrimary },
-  contactValue: { fontFamily: TYPOGRAPHY.fontFamily.regular, fontSize: TYPOGRAPHY.sizes.sm, color: COLORS.textSecondary, marginTop: 2 },
+  contactLabel: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.base,
+  },
+  contactValue: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    marginTop: 2,
+  },
 });
