@@ -152,8 +152,8 @@ Status saat ini: **8 test suite, 98 unit test lulus**, dan `npx tsc --noEmit` ke
 
 Mata Kuliah **Pemrograman Mobile H**, Program Studi Informatika, Universitas Muhammadiyah Malang (2026):
 
-- **Revan Adha** (Lead Developer & UI/UX)
-- **Bayu Adi Nugroho** (Backend & Supabase)
+- **Revan Adha** (Frontend & Testing)
+- **Bayu Adi Nugroho** (Backend & Testing)
 
 ## Lisensi
 
