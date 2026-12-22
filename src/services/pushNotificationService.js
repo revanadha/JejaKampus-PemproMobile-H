@@ -8,14 +8,18 @@ import { supabase } from '../config/supabase';
 export const PUSH_CHANNEL_ID = 'lost-reports';
 const TOKEN_STORAGE_KEY = '@jejakampus/expo_push_token';
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
+try {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    }),
+  });
+} catch (error) {
+  console.warn('Gagal mengatur notification handler:', error?.message || error);
+}
 
 export const isExpoGo = () => Constants?.appOwnership === 'expo';
 
