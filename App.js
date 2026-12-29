@@ -1,6 +1,6 @@
 import React from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import {
   useFonts,
   Poppins_400Regular,
@@ -18,7 +18,50 @@ import { NotificationProvider } from './src/context/NotificationContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import OfflineBanner from './src/components/OfflineBanner';
 import LifecycleBanner from './src/components/LifecycleBanner';
-import { COLORS } from './src/constants/theme';
+import { COLORS, TYPOGRAPHY, SPACING, RADIUS } from './src/constants/theme';
+
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[AppErrorBoundary]', error?.message || error, info?.componentStack);
+  }
+
+  handleRetry = () => {
+    this.setState({ hasError: false, error: null });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorTitle}>Terjadi Kendala di Aplikasi</Text>
+          <Text style={styles.errorMessage}>
+            {this.state.error?.message || 'Aplikasi mengalami error tak terduga.'}
+          </Text>
+          <TouchableOpacity
+            style={styles.retryButton}
+            onPress={this.handleRetry}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Coba Lagi"
+          >
+            <Text style={styles.retryButtonText}>Coba Lagi</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return this.props.children;
+  }
+}
 
 function AppShell() {
   const { isDarkMode, colors, prefsLoaded } = useAppState();
@@ -66,7 +109,9 @@ export default function App() {
       <SafeAreaProvider>
         <NetworkProvider>
           <AppStateProvider>
-            <AppShell />
+            <AppErrorBoundary>
+              <AppShell />
+            </AppErrorBoundary>
           </AppStateProvider>
         </NetworkProvider>
       </SafeAreaProvider>
@@ -80,5 +125,40 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  errorContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: SPACING.xl,
+  },
+  errorTitle: {
+    fontFamily: TYPOGRAPHY.fontFamily.bold,
+    fontSize: TYPOGRAPHY.sizes.lg,
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.sm,
+    textAlign: 'center',
+  },
+  errorMessage: {
+    fontFamily: TYPOGRAPHY.fontFamily.regular,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginBottom: SPACING.lg,
+    lineHeight: 20,
+  },
+  retryButton: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.md,
+    borderRadius: RADIUS.lg,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  retryButtonText: {
+    fontFamily: TYPOGRAPHY.fontFamily.semiBold,
+    fontSize: TYPOGRAPHY.sizes.base,
+    color: '#1A1916',
   },
 });

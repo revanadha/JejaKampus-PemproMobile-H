@@ -184,23 +184,39 @@ export function NotificationProvider({ children }) {
       ensureLocalNotificationPermissionAsync().catch(() => {});
     }
 
-    const receivedSubscription = Notifications.addNotificationReceivedListener(() => {
-      if (active) refresh();
-    });
-    const responseSubscription =
-      Notifications.addNotificationResponseReceivedListener(handleResponse);
+    let receivedSubscription = null;
+    let responseSubscription = null;
 
-    Notifications.getLastNotificationResponseAsync()
-      .then((response) => {
-        if (active && response) handleResponse(response);
-      })
-      .catch(() => {});
+    try {
+      receivedSubscription = Notifications.addNotificationReceivedListener(() => {
+        if (active) refresh();
+      });
+    } catch (error) {
+      console.warn('Gagal memasang listener notifikasi masuk:', error?.message || error);
+    }
+
+    try {
+      responseSubscription =
+        Notifications.addNotificationResponseReceivedListener(handleResponse);
+    } catch (error) {
+      console.warn('Gagal memasang listener respons notifikasi:', error?.message || error);
+    }
+
+    try {
+      Notifications.getLastNotificationResponseAsync?.()
+        .then((response) => {
+          if (active && response) handleResponse(response);
+        })
+        .catch(() => {});
+    } catch (error) {
+      console.warn('Gagal membaca respons notifikasi terakhir:', error?.message || error);
+    }
 
     return () => {
       active = false;
       hasRemotePushTokenRef.current = false;
-      receivedSubscription.remove();
-      responseSubscription.remove();
+      receivedSubscription?.remove?.();
+      responseSubscription?.remove?.();
     };
   }, [userId, refresh]);
 
