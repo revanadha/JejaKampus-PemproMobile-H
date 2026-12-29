@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { Platform } from 'react-native';
 import { useAuth } from './AuthContext';
 import * as Notifications from 'expo-notifications';
 import { navigateToReport } from '../navigation/navigationRef';
@@ -155,7 +156,7 @@ export function NotificationProvider({ children }) {
   }, [userId, showLocalBannerIfAllowed]);
 
   useEffect(() => {
-    if (!userId) {
+    if (!userId || Platform.OS === 'web') {
       hasRemotePushTokenRef.current = false;
       return undefined;
     }

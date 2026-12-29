@@ -2,10 +2,15 @@
 
 # dependencies
 node_modules/
+vendor/
+.venv/
+__pycache__/
 
 # Expo
 .expo/
+.next/
 dist/
+build/
 web-build/
 expo-env.d.ts
 
@@ -25,6 +30,7 @@ expo-env.d.ts
 npm-debug.*
 yarn-debug.*
 yarn-error.*
+*.log
 
 # macOS
 .DS_Store
@@ -32,7 +38,15 @@ yarn-error.*
 
 # local env files
 .env
+.env.local
+.env.production
 .env*.local
+
+# Binary releases (upload APK & web-dist.zip ke GitHub Releases, bukan git push!)
+*.apk
+*.aab
+*.ipa
+web-dist.zip
 
 # push credentials
 *firebase-adminsdk*.json

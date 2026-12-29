@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { supabaseUrl, supabaseAnonKey } from '../config/supabase';
 
 const TIMEOUT_MS = 3500;
@@ -49,6 +49,10 @@ const raceForTrue = (promises) =>
   });
 
 export const checkConnectivity = async () => {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+
   // 1. Cek langsung ke backend Supabase aplikasi
   try {
     const res = await fetchWithTimeout(`${supabaseUrl}/rest/v1/`, {
@@ -60,6 +64,10 @@ export const checkConnectivity = async () => {
     });
     if (res.ok || res.status < 500) return true;
   } catch {}
+
+  if (Platform.OS === 'web') {
+    return typeof navigator !== 'undefined' ? Boolean(navigator.onLine) : true;
+  }
 
   // 2. Fallback paralel: Cloudflare 1.1.1.1 & Google generate_204
   return raceForTrue([

@@ -36,14 +36,24 @@ Aplikasi mobile **Lost & Found** berbasis React Native (Expo) untuk sivitas akad
 - **Global State** melalui React Context (`AuthContext`, `AppStateContext`, `NetworkContext`, `NotificationContext`) sehingga perubahan profil langsung sinkron di Home, Profile, dan Settings.
 - Deteksi **App Lifecycle** (`LifecycleBanner` saat aplikasi kembali dari latar belakang) dan deteksi koneksi (`OfflineBanner` saat perangkat offline).
 
+## Akun Demo (Wajib Aktif)
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@demo.com` | `Demo1234!` |
+| Pengguna | `user@demo.com` | `Demo1234!` |
+
+Halaman Login juga menyediakan tombol **Akun Demo Cepat** (`Akun Pengguna` dan `Akun Admin`) untuk mengisi kredensial otomatis dalam 1 klik.
+
 ## Tech Stack
 
 | Lapisan | Teknologi |
 |---|---|
-| Framework Mobile | Expo `~58.0.26`, React Native `0.88.1`, React `19.3.0` |
+| Framework Mobile | Expo `~58.1.5`, React Native `0.88.2`, React `19.3.0` |
+| Web Preview | `react-dom` `19.3.0`, `react-native-web` `^0.21.2`, `@expo/metro-runtime` `~58.0.19` |
 | Navigasi | React Navigation `7` (Native Stack & Bottom Tabs) |
 | Backend & Realtime | Supabase (`@supabase/supabase-js` `^2.117.2`, PostgreSQL, Auth, Storage, Realtime, Edge Functions) |
-| Peta | Leaflet + OpenStreetMap via `react-native-webview` `14.0.1` |
+| Peta | Leaflet + OpenStreetMap via `react-native-webview` `14.0.1` (`iframe` di Web) |
 | Kamera, Lokasi & Notifikasi | `expo-camera`, `expo-image-picker`, `expo-location`, `expo-notifications` |
 | Penyimpanan Lokal | `@react-native-async-storage/async-storage`, `expo-secure-store` |
 | Tipografi & Ikon | `@expo-google-fonts/poppins`, `@expo/vector-icons` (`Ionicons`) |
@@ -101,22 +111,28 @@ JejaKampus-PemproMobile-H/
 └── __tests__/                        # Unit test Jest untuk service, context, dan utilitas
 ```
 
-## Cara Menjalankan
+## Cara Menjalankan Lokal
 
-1. **Install dependensi**
+1. **Salin template environment**
    ```bash
-   npm install
+   cp .env.example .env
    ```
-
-2. **Konfigurasi environment**
-   Salin `.env.example` menjadi `.env`, lalu isi URL dan Anon Key proyek Supabase Anda:
+   Isi URL dan Anon Key proyek Supabase Anda (opsional bila menggunakan proyek demo bawaan di `src/config/supabase.js`):
    ```env
    EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
    ```
    Client di `src/config/supabase.js` membaca `EXPO_PUBLIC_SUPABASE_*` maupun `SUPABASE_*`.
 
-3. **Jalankan aplikasi**
+2. **Install dependensi**
+   ```bash
+   npm install
+   ```
+
+3. **Jalankan migrasi database Supabase** (jika menggunakan proyek Supabase baru)
+   Lihat urutan file SQL pada bagian **Migrasi Database Supabase** di bawah.
+
+4. **Jalankan aplikasi**
    ```bash
    npx expo start
    ```
@@ -125,6 +141,18 @@ JejaKampus-PemproMobile-H/
      ```bash
      npx expo start --web
      ```
+
+## Video Marketing & Pameran
+
+- Instagram (Publik): `https://www.instagram.com/reel/...` *(ganti dengan URL postingan publik Anda dan pastikan mention/tag `gitkarya.rajatransform.com`)*
+
+## Rilis APK & Web Preview (Khusus Mobile)
+
+- Unduh **`app.apk`** (build Android standalone) dan **`web-dist.zip`** (bundle Expo Web statis) versi terbaru pada halaman [GitHub Releases](https://github.com/revanadha/JejaKampus-PemproMobile-H/releases) repository ini.
+- Untuk membangun bundle web lokal:
+  ```bash
+  npx expo export --platform web
+  ```
 
 ## Migrasi Database Supabase
 

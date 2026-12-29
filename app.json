@@ -5,6 +5,7 @@
     "slug": "jejak-kampus-umm",
     "scheme": "jejakampus",
     "version": "1.0.0",
+    "description": "Aplikasi mobile Lost & Found untuk sivitas akademika Universitas Muhammadiyah Malang (UMM) guna melaporkan barang hilang/temuan, memantau peta kampus, dan berkoordinasi via chat.",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

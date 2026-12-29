@@ -48,6 +48,9 @@ export default function CreateReportScreen({ navigation, route }) {
 
   // Sensor Kamera Langsung
   const takePhoto = async () => {
+    if (Platform.OS === 'web') {
+      return pickImage();
+    }
     if (images.length >= 4) {
       Alert.alert('Batas Maksimal', 'Anda hanya dapat mengunggah maksimal 4 foto.');
       return;

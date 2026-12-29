@@ -137,6 +137,52 @@ export default function LoginScreen({ navigation, route }) {
             )}
           </TouchableOpacity>
 
+          <View style={[styles.quickDemoBox, { borderTopColor: colors.border }]}>
+            <Text style={[styles.quickDemoLabel, { color: colors.textSecondary }]}>
+              Akun Demo Cepat
+            </Text>
+            <View style={styles.quickDemoRow}>
+              <TouchableOpacity
+                style={[
+                  styles.quickDemoBtn,
+                  { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                ]}
+                onPress={() => {
+                  setEmail('user@demo.com');
+                  setPassword('Demo1234!');
+                  setError('');
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Isi akun demo pengguna"
+              >
+                <Ionicons name="person-outline" size={16} color={colors.textPrimary} />
+                <Text style={[styles.quickDemoBtnText, { color: colors.textPrimary }]}>
+                  Akun Pengguna
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.quickDemoBtn,
+                  { backgroundColor: colors.surfaceElevated, borderColor: colors.border },
+                ]}
+                onPress={() => {
+                  setEmail('admin@demo.com');
+                  setPassword('Demo1234!');
+                  setError('');
+                }}
+                activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityLabel="Isi akun demo admin"
+              >
+                <Ionicons name="shield-checkmark-outline" size={16} color={colors.textPrimary} />
+                <Text style={[styles.quickDemoBtnText, { color: colors.textPrimary }]}>
+                  Akun Admin
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {error && (error.includes('server') || error.includes('host') || error.includes('jaringan') || error.includes('internet')) ? (
             <TouchableOpacity
               style={[styles.demoBtn, { backgroundColor: colors.tintWarm, borderColor: colors.primary }]}
@@ -264,6 +310,36 @@ const styles = StyleSheet.create({
     fontFamily: TYPOGRAPHY.fontFamily.medium,
     fontSize: TYPOGRAPHY.sizes.sm,
     color: COLORS.primaryDark,
+  },
+  quickDemoBox: {
+    borderTopWidth: 1,
+    paddingTop: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  quickDemoLabel: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: TYPOGRAPHY.sizes.sm,
+    marginBottom: SPACING.sm,
+    textAlign: 'center',
+  },
+  quickDemoRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  quickDemoBtn: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    paddingHorizontal: SPACING.sm,
+  },
+  quickDemoBtnText: {
+    fontFamily: TYPOGRAPHY.fontFamily.medium,
+    fontSize: TYPOGRAPHY.sizes.sm,
   },
   registerBtn: { alignItems: 'center', paddingVertical: SPACING.xs },
   registerText: {
